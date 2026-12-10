@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "n55menu",
+  "version": "${version}",
+  "name": "55N Menu",
+  "description": "55N temali menu: surukle-birak envanter paneli ve sadece herkese gorunen yetkilileri gosteren staff list.",
+  "authors": ["55N"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.n55.menu.N55Mod"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
