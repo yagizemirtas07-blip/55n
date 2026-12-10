@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,3 +34,13 @@ jobs:
         with:
           name: 55N-Menu-1.21.11
           path: build/libs/*.jar
+
+      - name: Release olarak yayinla (indirmesi kolay)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: 55N Menu 1.21.11 (build ${{ github.run_number }})
+          body: "Fabric 1.21.11 icin 55N Menu. Fabric Loader ve Fabric API gerekir. Asagidaki .jar dosyasini mods klasorune at."
+          make_latest: true
+          files: build/libs/*[0-9].jar
