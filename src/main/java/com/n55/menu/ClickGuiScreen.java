@@ -127,11 +127,14 @@ public class ClickGuiScreen extends Screen {
 
 		float slide = Fx.easeOutCubic(Fx.clamp01((e - 1900f) / 800f));
 		if (slide > 0f) {
-			int yOff = (int) ((1f - slide) * -24f);
+			// kart gibi doner (Y ekseninde acilma) ve hafif yukaridan kayar
+			float flip = Math.max(0.03f, Fx.easeOutBack(slide));
 			var m = ctx.getMatrices();
 			m.pushMatrix();
-			m.translate(0, yOff);
-			drawWindow(ctx, mx, my - yOff);
+			m.translate(wx + ww / 2f, wy + wh / 2f - (1f - slide) * 20f);
+			m.scale(flip, 1f);
+			m.translate(-(wx + ww / 2f), -(wy + wh / 2f));
+			drawWindow(ctx, mx, my);
 			m.popMatrix();
 		}
 

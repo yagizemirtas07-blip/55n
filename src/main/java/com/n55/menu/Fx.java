@@ -133,12 +133,29 @@ final class Fx {
 
 		Text t = Text.literal("55N").styled(s -> s.withBold(true));
 		int tw = tr.getWidth(t);
-		final int layers = 14;
+		final int layers = 28;
+
+		// Yorunge halkalari (logo etrafinda donen 3D halka hissi)
+		long ms = System.currentTimeMillis();
+		for (int ri = 0; ri < 2; ri++) {
+			double ph = ms / (ri == 0 ? 900.0 : 1300.0) + ri * 2.0;
+			float rx = scale * 11f;
+			float ry = rx * (0.28f + 0.1f * ri);
+			int rc = Theme.alpha(ri == 0 ? Theme.accentLight() : Theme.secondary(), (int) (150 * alpha));
+			for (int k = 0; k < 72; k++) {
+				double a = k * (Math.PI * 2.0 / 72) + ph;
+				float px = cx + (float) Math.cos(a) * rx;
+				float py = cy + (float) Math.sin(a) * ry * (ri == 0 ? 1f : -1f);
+				boolean frontHalf = Math.sin(a) > 0;
+				if (frontHalf) continue; // on yarisi logonun arkasinda kalsin diye sadece arka yarim cizilir
+				c.fill((int) px, (int) py, (int) px + 1, (int) py + 1, rc);
+			}
+		}
 		float cos = (float) Math.cos(angle);
 		float sin = (float) Math.sin(angle);
 		float cs = Math.abs(cos) < 0.03f ? (cos < 0f ? -0.03f : 0.03f) : cos;
 		boolean front = cos >= 0f;
-		float depth = 0.75f;
+		float depth = 0.45f;
 		int a255 = Math.max(8, Math.min(255, (int) (255 * alpha)));
 
 		var m = c.getMatrices();

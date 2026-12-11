@@ -134,6 +134,13 @@ public final class StaffTracker {
 				if (auto || ranks.contains(tok.key)) isStaff = true;
 			}
 
+			// Rutbe adi on ekte degil de son ekte / adin yaninda olabilir: tum metne bak.
+			if (!isStaff && cfg.autoKeywords) {
+				for (Token tok : tokensIn(shown, null)) {
+					if (matches(tok.key, keywords)) isStaff = true;
+				}
+			}
+
 			if (!isStaff && team != null && cfg.autoKeywords) {
 				String teamName = team.getName().replaceAll("[0-9_]+", " ");
 				for (Token tok : tokensIn(Text.literal(teamName), null)) {
