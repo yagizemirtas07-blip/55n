@@ -6,18 +6,16 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-/** Panelleri fareyle surukleyip yerlestirme ekrani. */
-public class HudEditScreen extends Screen {
-	private static final int NONE = 0;
-	private static final int INV = 1;
-	private static final int STAFF = 2;
+import java.util.List;
 
-	private int dragging = NONE;
+/** Tum HUD modullerini fareyle surukleyip yerlestirme ekrani. */
+public class HudEditScreen extends Screen {
+	private HudMod dragging;
 	private int grabX;
 	private int grabY;
 
 	public HudEditScreen() {
-		super(Text.literal("55N Konum Düzenle"));
+		super(Text.literal("55N HUD Düzeni"));
 	}
 
 	@Override
@@ -30,74 +28,55 @@ public class HudEditScreen extends Screen {
 
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+		super.render(ctx, mouseX, mouseY, delta);
 		ctx.fill(0, 0, width, height, 0x55000000);
 
-		// Kapali olsalar bile yerlestirebilmek icin iki paneli de ciz.
-		Panels.drawInventory(ctx, client);
-		Panels.drawStaff(ctx, client);
+		for (HudMod h : Modules.enabledHuds()) {
+			h.renderEdit(ctx, client);
+			HudMod.Rect r = h.bounds(client);
+			boolean active = h == dragging || (dragging == null && r.contains(mouseX, mouseY));
+			Theme.outline(ctx, r.x() - 2, r.y() - 2, r.w() + 4, r.h() + 4,
+				active ? Theme.WHITE : Theme.accentLight());
+		}
 
-		Panels.Rect inv = Panels.invBounds(client);
-		Panels.Rect staff = Panels.staffBounds(client);
-		frame(ctx, inv, dragging == INV || (dragging == NONE && inv.contains(mouseX, mouseY)));
-		frame(ctx, staff, dragging == STAFF || (dragging == NONE && staff.contains(mouseX, mouseY)));
-
-		String hint = "Panelleri fareyle sürükle, sonra Bitti'ye bas";
+		String hint = "Modülleri fareyle sürükle, sonra Bitti'ye bas";
 		ctx.drawText(textRenderer, hint, (width - textRenderer.getWidth(hint)) / 2, 8, Theme.WHITE, true);
-
-		super.render(ctx, mouseX, mouseY, delta);
-	}
-
-	private void frame(DrawContext ctx, Panels.Rect r, boolean active) {
-		Theme.outline(ctx, r.x() - 2, r.y() - 2, r.w() + 4, r.h() + 4, active ? Theme.WHITE : Theme.accentLight());
 	}
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (super.mouseClicked(click, doubled)) return true;
 		if (click.button() != 0) return false;
-
-		double mx = click.x();
-		double my = click.y();
-		Panels.Rect staff = Panels.staffBounds(client);
-		Panels.Rect inv = Panels.invBounds(client);
-		if (staff.contains(mx, my)) {
-			dragging = STAFF;
-			grabX = (int) (mx - staff.x());
-			grabY = (int) (my - staff.y());
-			return true;
-		}
-		if (inv.contains(mx, my)) {
-			dragging = INV;
-			grabX = (int) (mx - inv.x());
-			grabY = (int) (my - inv.y());
-			return true;
+		List<HudMod> list = Modules.enabledHuds();
+		for (int i = list.size() - 1; i >= 0; i--) {
+			HudMod h = list.get(i);
+			HudMod.Rect r = h.bounds(client);
+			if (r.contains(click.x(), click.y())) {
+				dragging = h;
+				grabX = (int) (click.x() - r.x());
+				grabY = (int) (click.y() - r.y());
+				return true;
+			}
 		}
 		return false;
 	}
 
 	@Override
 	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
-		if (dragging == NONE) return super.mouseDragged(click, offsetX, offsetY);
-
-		Panels.Rect r = dragging == INV ? Panels.invBounds(client) : Panels.staffBounds(client);
+		if (dragging == null) return super.mouseDragged(click, offsetX, offsetY);
+		HudMod.Rect r = dragging.bounds(client);
 		int nx = (int) click.x() - grabX;
 		int ny = (int) click.y() - grabY;
 		nx = Math.max(0, Math.min(nx, Math.max(0, width - r.w())));
 		ny = Math.max(0, Math.min(ny, Math.max(0, height - r.h())));
-		if (dragging == INV) {
-			N55Config.I.invX = nx;
-			N55Config.I.invY = ny;
-		} else {
-			N55Config.I.staffX = nx;
-			N55Config.I.staffY = ny;
-		}
+		dragging.setPos(nx, ny);
 		return true;
 	}
 
 	@Override
 	public boolean mouseReleased(Click click) {
-		if (dragging != NONE && click.button() == 0) {
-			dragging = NONE;
+		if (dragging != null && click.button() == 0) {
+			dragging = null;
 			N55Config.save();
 			return true;
 		}

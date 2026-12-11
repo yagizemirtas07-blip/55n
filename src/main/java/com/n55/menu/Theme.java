@@ -6,15 +6,15 @@ import net.minecraft.text.Text;
 
 /** 55N tema renkleri ve cizim yardimcilari. Renk presetlerini PRESETS icinde degistirebilirsin. */
 public final class Theme {
-	public static final String[] NAMES = {"55N Mavi", "Cyan", "Mor", "Kırmızı", "Yeşil"};
+	public static final String[] NAMES = {"55N Mavi", "Nebula", "Cyan", "Kırmızı", "Yeşil"};
 
-	/** {ana renk, acik renk, koyu renk} */
+	/** {ana renk, acik renk, koyu renk, ikincil renk (nebula icin)} */
 	private static final int[][] PRESETS = {
-		{0xFF1E6BFF, 0xFF5CA0FF, 0xFF0B2A6B},
-		{0xFF00C8D7, 0xFF6BEBF5, 0xFF04424A},
-		{0xFF8A3DFF, 0xFFB98AFF, 0xFF2D1066},
-		{0xFFE5384A, 0xFFFF8A96, 0xFF5A0F1A},
-		{0xFF2FCB6A, 0xFF7DF0A6, 0xFF0C4A26}
+		{0xFF1E6BFF, 0xFF5CA0FF, 0xFF0B2A6B, 0xFF7B3DFF},
+		{0xFFFF5FB8, 0xFFFF9AD5, 0xFF5A1244, 0xFF7A3DFF},
+		{0xFF00C8D7, 0xFF6BEBF5, 0xFF04424A, 0xFF1E6BFF},
+		{0xFFE5384A, 0xFFFF8A96, 0xFF5A0F1A, 0xFFFF8A2A},
+		{0xFF2FCB6A, 0xFF7DF0A6, 0xFF0C4A26, 0xFF00C8D7}
 	};
 
 	public static final int BG = 0xE60A0F1C;
@@ -42,6 +42,10 @@ public final class Theme {
 
 	public static int accentDark() {
 		return PRESETS[index()][2];
+	}
+
+	public static int secondary() {
+		return PRESETS[index()][3];
 	}
 
 	public static int presetColor(int i) {
@@ -75,12 +79,39 @@ public final class Theme {
 		c.fill(x + w - 1, y, x + w, y + h, color);
 	}
 
+	/** Koseleri kesik (yuvarlak gorunumlu) dolu dikdortgen. */
+	public static void round(DrawContext c, int x, int y, int w, int h, int color) {
+		c.fill(x + 1, y, x + w - 1, y + h, color);
+		c.fill(x, y + 1, x + w, y + h - 1, color);
+	}
+
+	/** Koseleri kesik 1 piksel cerceve. */
+	public static void roundOutline(DrawContext c, int x, int y, int w, int h, int color) {
+		c.fill(x + 1, y, x + w - 1, y + 1, color);
+		c.fill(x + 1, y + h - 1, x + w - 1, y + h, color);
+		c.fill(x, y + 1, x + 1, y + h - 1, color);
+		c.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+	}
+
+	/** Acik/kapali anahtar (toggle). 22x10 piksel. */
+	public static void pill(DrawContext c, int x, int y, boolean on) {
+		int w = 22;
+		int h = 10;
+		round(c, x, y, w, h, on ? accent() : 0xFF3A3548);
+		int kx = on ? x + w - h + 1 : x + 1;
+		round(c, kx, y + 1, h - 2, h - 2, 0xFFFFFFFF);
+	}
+
 	/** Dolu daire (yumusak parlama icin). */
 	public static void disc(DrawContext c, int cx, int cy, int r, int color) {
+		discStep(c, cx, cy, r, color, 2);
+	}
+
+	public static void discStep(DrawContext c, int cx, int cy, int r, int color, int step) {
 		if (r < 2) return;
-		for (int dy = -r; dy <= r; dy += 2) {
+		for (int dy = -r; dy <= r; dy += step) {
 			int w = (int) Math.sqrt((double) r * r - (double) dy * dy);
-			c.fill(cx - w, cy + dy, cx + w, cy + dy + 2, color);
+			c.fill(cx - w, cy + dy, cx + w, cy + dy + step, color);
 		}
 	}
 

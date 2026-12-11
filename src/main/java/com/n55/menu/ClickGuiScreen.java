@@ -1,441 +1,431 @@
 package com.n55.menu;
 
-import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.Locale;
+import java.util.function.IntConsumer;
 
-/**
- * 55N ana menusu: Meteor tarzi suruklenebilir kategori pencereleri.
- * Sol tik: ac/kapat, sag tik: modulun ayarlarini ac, baslik: pencereyi tasi.
- * Acilista 3D donen 55N logosu oynar.
- */
+/** 55N ana menusu: ust sekmeler, sol kategoriler, arama, iki sutun modul kartlari, nebula arka plan. */
 public class ClickGuiScreen extends Screen {
-	private static final int WIN_W = 138;
-	private static final int GAP = 12;
-	private static final int TITLE_H = 18;
-	private static final int MOD_H = 17;
 	private static final float INTRO_MS = 2800f;
+	private static final int SIDE = 94;
+	private static final int TOP = 32;
+	private static final int CARD_H = 28;
+	private static final int GAP = 5;
+	private static final String[] TABS = {"MODÜLLER", "HUD DÜZENİ", "AYARLAR"};
+	private static final Locale TR = Locale.forLanguageTag("tr");
 
-	private static final Set<String> OPEN = new HashSet<>();
-
-	// ---------------- model ----------------
-
-	interface Setting {
-		int height();
-
-		void draw(DrawContext c, TextRenderer tr, int x, int y, int w, boolean hover);
-
-		void click(double mx, int x, int w, int button);
-
-		default void drag(double mx, int x, int w) {
-		}
+	private record Hit(int x, int y, int w, int h, IntConsumer click, Opt opt) {
 	}
 
-	static final class Check implements Setting {
-		final String label;
-		final BooleanSupplier get;
-		final Consumer<Boolean> set;
-
-		Check(String label, BooleanSupplier get, Consumer<Boolean> set) {
-			this.label = label;
-			this.get = get;
-			this.set = set;
-		}
-
-		public int height() {
-			return 14;
-		}
-
-		public void draw(DrawContext c, TextRenderer tr, int x, int y, int w, boolean hover) {
-			boolean on = get.getAsBoolean();
-			Theme.rect(c, x, y + 2, 8, 8, 0xFF1A1A24);
-			Theme.outline(c, x, y + 2, 8, 8, on ? Theme.accent() : 0xFF4A4A5A);
-			if (on) Theme.rect(c, x + 2, y + 4, 4, 4, Theme.accentLight());
-			c.drawText(tr, label, x + 13, y + 2, hover ? Theme.WHITE : Theme.GRAY, false);
-		}
-
-		public void click(double mx, int x, int w, int button) {
-			if (button == 0) set.accept(!get.getAsBoolean());
-		}
-	}
-
-	static final class Slider implements Setting {
-		final String label;
-		final float min;
-		final float max;
-		final float step;
-		final Supplier<Float> get;
-		final Consumer<Float> set;
-
-		Slider(String label, float min, float max, float step, Supplier<Float> get, Consumer<Float> set) {
-			this.label = label;
-			this.min = min;
-			this.max = max;
-			this.step = step;
-			this.get = get;
-			this.set = set;
-		}
-
-		public int height() {
-			return 22;
-		}
-
-		public void draw(DrawContext c, TextRenderer tr, int x, int y, int w, boolean hover) {
-			float v = get.get();
-			float t = Fx.clamp01((v - min) / (max - min));
-			c.drawText(tr, label, x, y + 1, hover ? Theme.WHITE : Theme.GRAY, false);
-			String val = String.format("%.1fx", v);
-			c.drawText(tr, val, x + w - tr.getWidth(val), y + 1, Theme.accentLight(), false);
-			int bw = (int) (w * t);
-			Theme.rect(c, x, y + 12, w, 5, 0xFF1A1A24);
-			Theme.rect(c, x, y + 12, bw, 5, Theme.accent());
-			Theme.rect(c, Math.max(x, x + bw - 1), y + 10, 3, 9, Theme.accentLight());
-		}
-
-		public void click(double mx, int x, int w, int button) {
-			if (button == 0) apply(mx, x, w);
-		}
-
-		@Override
-		public void drag(double mx, int x, int w) {
-			apply(mx, x, w);
-		}
-
-		private void apply(double mx, int x, int w) {
-			float t = Fx.clamp01((float) ((mx - x) / w));
-			float v = min + t * (max - min);
-			v = Math.round(v / step) * step;
-			set.accept(Math.max(min, Math.min(max, v)));
-		}
-	}
-
-	static final class Btn implements Setting {
-		final String label;
-		final Runnable run;
-
-		Btn(String label, Runnable run) {
-			this.label = label;
-			this.run = run;
-		}
-
-		public int height() {
-			return 17;
-		}
-
-		public void draw(DrawContext c, TextRenderer tr, int x, int y, int w, boolean hover) {
-			Theme.rect(c, x, y + 1, w, 13, hover ? Theme.alpha(Theme.accent(), 0x90) : 0xFF1A1A24);
-			Theme.outline(c, x, y + 1, w, 13, Theme.alpha(Theme.accent(), 0x80));
-			c.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + 3, Theme.WHITE, false);
-		}
-
-		public void click(double mx, int x, int w, int button) {
-			if (button == 0) run.run();
-		}
-	}
-
-	static final class Themes implements Setting {
-		public int height() {
-			return 30;
-		}
-
-		public void draw(DrawContext c, TextRenderer tr, int x, int y, int w, boolean hover) {
-			c.drawText(tr, "Tema: " + Theme.NAMES[Theme.index()], x, y + 1, Theme.GRAY, false);
-			for (int i = 0; i < Theme.count(); i++) {
-				int sx = x + i * 17;
-				Theme.rect(c, sx, y + 13, 14, 10, Theme.presetColor(i));
-				if (i == Theme.index()) Theme.outline(c, sx - 1, y + 12, 16, 12, Theme.WHITE);
-			}
-		}
-
-		public void click(double mx, int x, int w, int button) {
-			if (button != 0) return;
-			int i = (int) ((mx - x) / 17);
-			if (i >= 0 && i < Theme.count()) {
-				N55Config.I.themeIndex = i;
-				N55Config.save();
-			}
-		}
-	}
-
-	static final class Module {
-		final String name;
-		final BooleanSupplier on;
-		final Consumer<Boolean> set;
-		final Runnable action;
-		final List<Setting> settings = new ArrayList<>();
-
-		private Module(String name, BooleanSupplier on, Consumer<Boolean> set, Runnable action) {
-			this.name = name;
-			this.on = on;
-			this.set = set;
-			this.action = action;
-		}
-
-		static Module toggle(String name, BooleanSupplier on, Consumer<Boolean> set) {
-			return new Module(name, on, set, null);
-		}
-
-		static Module action(String name, Runnable action) {
-			return new Module(name, null, null, action);
-		}
-
-		static Module group(String name) {
-			return new Module(name, null, null, null);
-		}
-	}
-
-	static final class Win {
-		final String title;
-		final List<Module> mods = new ArrayList<>();
-
-		Win(String title) {
-			this.title = title;
-		}
-	}
-
-	private enum Kind {
-		TITLE, MODULE, SETTING
-	}
-
-	private record Hit(Kind kind, int x, int y, int w, int h, Win win, Module mod, Setting setting) {
-	}
-
-	// ---------------- durum ----------------
-
-	private final List<Win> wins = new ArrayList<>();
-	private final List<Win> order = new ArrayList<>();
-	private final List<Hit> hits = new ArrayList<>();
 	private final boolean intro;
 	private long t0;
-	private Win dragWin;
-	private int grabX;
-	private int grabY;
-	private Hit dragSlider;
+	private final List<Hit> hits = new ArrayList<>();
+	private final List<Opt> globalOpts = new ArrayList<>();
+	private Hit dragOpt;
+	private TextFieldWidget search;
+	private String query = "";
+	private int tab;
+	private Cat cat = Cat.HUD;
+	private int scroll;
+	private int maxScroll;
+	private Mod openMod;
+	private boolean themeOpen;
+	private boolean live;
+	private int wx;
+	private int wy;
+	private int ww;
+	private int wh;
 
 	public ClickGuiScreen(boolean playIntro) {
 		super(Text.literal("55N Menü"));
 		this.intro = playIntro && N55Config.I.introEnabled;
 		this.t0 = System.currentTimeMillis();
-		build();
-	}
 
-	private void build() {
-		Win panels = new Win("PANELLER");
-
-		Module inv = Module.toggle("Envanter Paneli", () -> N55Config.I.inventoryEnabled, v -> {
-			N55Config.I.inventoryEnabled = v;
-			N55Config.save();
-		});
-		inv.settings.add(new Check("Hotbar satırı", () -> N55Config.I.showHotbarRow, v -> {
-			N55Config.I.showHotbarRow = v;
-			N55Config.save();
-		}));
-		inv.settings.add(new Slider("Boyut", 0.5f, 2f, 0.1f, () -> N55Config.I.invScale,
-			v -> N55Config.I.invScale = N55Config.clampScale(v)));
-		inv.settings.add(new Btn("Konumu ayarla", this::openEdit));
-		panels.mods.add(inv);
-
-		Module staff = Module.toggle("Yetkili Listesi", () -> N55Config.I.staffEnabled, v -> {
-			N55Config.I.staffEnabled = v;
-			N55Config.save();
-			StaffTracker.refreshNow(client);
-		});
-		staff.settings.add(new Check("Rütbeden otomatik bul", () -> N55Config.I.autoKeywords, v -> {
-			N55Config.I.autoKeywords = v;
-			N55Config.save();
-			StaffTracker.refreshNow(client);
-		}));
-		staff.settings.add(new Slider("Boyut", 0.5f, 2f, 0.1f, () -> N55Config.I.staffScale,
-			v -> N55Config.I.staffScale = N55Config.clampScale(v)));
-		staff.settings.add(new Btn("Rütbeleri seç", this::openRanks));
-		staff.settings.add(new Btn("Konumu ayarla", this::openEdit));
-		panels.mods.add(staff);
-
-		Win tools = new Win("ARAÇLAR");
-		tools.mods.add(Module.toggle("Yetkili Uyarısı", () -> N55Config.I.staffAlert, v -> {
-			N55Config.I.staffAlert = v;
-			N55Config.save();
-		}));
-		tools.mods.add(Module.action("Rütbeleri Seç", this::openRanks));
-		tools.mods.add(Module.action("Konumları Düzenle", this::openEdit));
-
-		Win settings = new Win("AYARLAR");
-		settings.mods.add(Module.toggle("Açılış Animasyonu", () -> N55Config.I.introEnabled, v -> {
+		globalOpts.add(new Opt.Bool("Açılış animasyonu", () -> N55Config.I.introEnabled, v -> {
 			N55Config.I.introEnabled = v;
 			N55Config.save();
 		}));
-		Module theme = Module.group("Renk Teması");
-		theme.settings.add(new Themes());
-		settings.mods.add(theme);
-		settings.mods.add(Module.action("Düzeni Sıfırla", () -> N55Config.I.resetLayout()));
-
-		wins.add(panels);
-		wins.add(tools);
-		wins.add(settings);
-		order.addAll(wins);
+		globalOpts.add(new Opt.Bool("Nebula arka plan hareketi", () -> N55Config.I.nebula, v -> {
+			N55Config.I.nebula = v;
+			N55Config.save();
+		}));
+		globalOpts.add(new Opt.Choice("Renk teması", Theme.NAMES, () -> N55Config.I.themeIndex, v -> {
+			N55Config.I.themeIndex = v;
+			N55Config.save();
+		}));
+		globalOpts.add(new Opt.Action("HUD konumlarını sıfırla", () -> N55Config.I.resetPositions()));
+		globalOpts.add(new Opt.Action("Tüm ayarları sıfırla", () -> N55Config.I.resetAll()));
 	}
 
-	private void openEdit() {
-		client.setScreen(new HudEditScreen());
+	private void layout() {
+		ww = Math.min(width, Math.max(360, Math.min(640, width - 30)));
+		wh = Math.min(height, Math.max(230, Math.min(350, height - 24)));
+		wx = (width - ww) / 2;
+		wy = (height - wh) / 2;
 	}
 
-	private void openRanks() {
-		StaffTracker.refreshNow(client);
-		client.setScreen(new RankScreen());
+	@Override
+	protected void init() {
+		layout();
+		search = new TextFieldWidget(textRenderer, 0, 0, 100, 12, Text.literal("Ara"));
+		search.setDrawsBackground(false);
+		search.setMaxLength(24);
+		search.setPlaceholder(Text.literal("Modül ara..."));
+		search.setChangedListener(s -> {
+			query = s.trim().toLowerCase(TR);
+			scroll = 0;
+		});
+		addSelectableChild(search);
 	}
-
-	// ---------------- yerlesim ----------------
-
-	private boolean isOpen(Module m) {
-		return !m.settings.isEmpty() && OPEN.contains(m.name);
-	}
-
-	private void toggleOpen(Module m) {
-		if (m.settings.isEmpty()) return;
-		if (!OPEN.remove(m.name)) OPEN.add(m.name);
-	}
-
-	private int winX(Win w) {
-		int i = wins.indexOf(w);
-		int total = wins.size() * WIN_W + (wins.size() - 1) * GAP;
-		int def = Math.max(8, (width - total) / 2) + i * (WIN_W + GAP);
-		int v = N55Config.I.winX[i];
-		int x = v >= 0 ? v : def;
-		return Math.max(0, Math.min(x, Math.max(0, width - WIN_W)));
-	}
-
-	private int winY(Win w) {
-		int i = wins.indexOf(w);
-		int v = N55Config.I.winY[i];
-		int y = v >= 0 ? v : 56;
-		return Math.max(0, Math.min(y, Math.max(0, height - TITLE_H)));
-	}
-
-	private void setWinPos(Win w, int x, int y) {
-		int i = wins.indexOf(w);
-		N55Config.I.winX[i] = x;
-		N55Config.I.winY[i] = y;
-	}
-
-	private int contentH(Win w) {
-		int h = 0;
-		for (Module m : w.mods) {
-			h += MOD_H;
-			if (isOpen(m)) {
-				for (Setting s : m.settings) h += s.height();
-			}
-		}
-		return h;
-	}
-
-	// ---------------- cizim ----------------
 
 	private boolean introRunning() {
 		return intro && System.currentTimeMillis() - t0 < INTRO_MS;
 	}
 
-	private void skipIntro() {
-		t0 = System.currentTimeMillis() - (long) INTRO_MS - 50L;
+	private void hit(int x, int y, int w, int h, IntConsumer c) {
+		if (live) hits.add(new Hit(x, y, w, h, c, null));
 	}
+
+	private static boolean in(int x, int y, int w, int h, int mx, int my) {
+		return mx >= x && mx < x + w && my >= y && my < y + h;
+	}
+
+	private String up(String s) {
+		return s.toUpperCase(TR);
+	}
+
+	// ---------------- cizim ----------------
 
 	@Override
 	public void render(DrawContext ctx, int mx, int my, float delta) {
+		super.render(ctx, mx, my, delta);
+		layout();
+		hits.clear();
+
 		long now = System.currentTimeMillis();
 		float e = intro ? (float) (now - t0) : INTRO_MS + 5000f;
 		boolean running = intro && e < INTRO_MS;
+		live = !running;
+		search.visible = !running && tab == 0 && openMod == null;
 
-		float dimA = Fx.lerp(0xDD, 0x99, Fx.clamp01(e / INTRO_MS));
-		ctx.fill(0, 0, width, height, ((int) dimA << 24) | 0x02050D);
+		Fx.nebula(ctx, width, height, now, N55Config.I.nebula);
 
 		float cxC = width / 2f;
 		float cyC = height / 2f;
-		float fly = Fx.easeInOut(Fx.clamp01((e - 1500f) / 800f));
-		float cy = Fx.lerp(cyC, 30f, fly);
-		float grow = Fx.easeOutBack(Fx.clamp01(e / 900f));
-		float scale = Fx.lerp(7f, 2.4f, fly) * grow;
-		float spinP = Fx.clamp01(e / 1500f);
-		float spin = -(float) (Math.PI * 3.0) * (1f - Fx.easeOutCubic(spinP));
-		float sway = 0.45f * (float) Math.sin(now / 800.0) * (running ? spinP : 1f);
-
 		if (running) {
 			float starA = 1f - Fx.clamp01((e - 1900f) / 700f);
 			Fx.stars(ctx, width, height, cxC, cyC, e / 1000f, starA);
 			Fx.shock(ctx, cxC, cyC, e, width, height);
 		}
-		Fx.logo(ctx, textRenderer, cxC, cy, scale, spin + sway, 1f);
 
-		hits.clear();
-		float slide = Fx.easeOutCubic(Fx.clamp01((e - 2000f) / 800f));
+		float slide = Fx.easeOutCubic(Fx.clamp01((e - 1900f) / 800f));
 		if (slide > 0f) {
-			int yOff = (int) ((1f - slide) * -28f);
-			for (Win w : order) {
-				drawWindow(ctx, w, mx, my, yOff, !running);
-			}
-			if (!running) {
-				String hint = "Sol tık: aç/kapat   |   Sağ tık: ayarlar   |   Başlığı sürükle: pencereyi taşı";
-				ctx.drawText(textRenderer, hint, Math.max(0, (width - textRenderer.getWidth(hint)) / 2),
-					height - 14, Theme.GRAY, false);
-			}
-		} else if (running) {
-			String skip = "Atlamak için tıkla";
-			ctx.drawText(textRenderer, skip, (width - textRenderer.getWidth(skip)) / 2, height - 14, Theme.GRAY, false);
+			int yOff = (int) ((1f - slide) * -24f);
+			var m = ctx.getMatrices();
+			m.pushMatrix();
+			m.translate(0, yOff);
+			drawWindow(ctx, mx, my - yOff);
+			m.popMatrix();
+		}
+
+		// logo: ortadan sol ust kosege ucar
+		float fly = Fx.easeInOut(Fx.clamp01((e - 1400f) / 800f));
+		float lx = Fx.lerp(cxC, wx + 30, fly);
+		float ly = Fx.lerp(cyC, wy + 16, fly);
+		float grow = Fx.easeOutBack(Fx.clamp01(e / 900f));
+		float scale = Fx.lerp(7f, 1.5f, fly) * grow;
+		float spinP = Fx.clamp01(e / 1500f);
+		float spin = -(float) (Math.PI * 3.0) * (1f - Fx.easeOutCubic(spinP));
+		float sway = 0.45f * (float) Math.sin(now / 800.0) * (running ? spinP : 1f);
+		Fx.logo(ctx, textRenderer, lx, ly, scale, spin + sway, 1f);
+
+		if (running) {
+			String s = "Atlamak için tıkla";
+			ctx.drawText(textRenderer, s, (width - textRenderer.getWidth(s)) / 2, height - 14, Theme.GRAY, false);
 		}
 	}
 
-	private void drawWindow(DrawContext ctx, Win w, int mx, int my, int yOff, boolean live) {
-		int x = winX(w);
-		int y = winY(w) + yOff;
-		int ch = contentH(w);
+	private void drawWindow(DrawContext ctx, int mx, int my) {
 		int accent = Theme.accent();
 
-		Theme.rect(ctx, x - 1, y - 1, WIN_W + 2, TITLE_H + ch + 2, 0x66000000);
-		Theme.rect(ctx, x, y, WIN_W, TITLE_H + ch, 0xE60B0D14);
-		Theme.rect(ctx, x, y, WIN_W, TITLE_H, 0xFF12141E);
-		Theme.rect(ctx, x, y + TITLE_H - 1, WIN_W, 1, accent);
-		Theme.rect(ctx, x + 6, y + 5, 3, 7, accent);
-		ctx.drawText(textRenderer, Text.literal(w.title).styled(s -> s.withBold(true)),
-			x + 13, y + 5, Theme.accentLight(), false);
-		if (live) hits.add(new Hit(Kind.TITLE, x, y, WIN_W, TITLE_H, w, null, null));
+		Theme.round(ctx, wx - 1, wy - 1, ww + 2, wh + 2, 0x66000000);
+		Theme.round(ctx, wx, wy, ww, wh, 0xE60F0A1A);
+		for (int gx = wx + 24; gx < wx + ww; gx += 24) ctx.fill(gx, wy + TOP, gx + 1, wy + wh - 1, 0x0AFFFFFF);
+		for (int gy = wy + TOP + 24; gy < wy + wh; gy += 24) ctx.fill(wx + 1, gy, wx + ww - 1, gy + 1, 0x0AFFFFFF);
+		Theme.roundOutline(ctx, wx, wy, ww, wh, Theme.alpha(accent, 0xA0));
 
-		int ry = y + TITLE_H;
-		for (Module m : w.mods) {
-			boolean hover = live && mx >= x && mx < x + WIN_W && my >= ry && my < ry + MOD_H;
-			boolean on = m.on != null && m.on.getAsBoolean();
-			if (on) Theme.rect(ctx, x, ry, WIN_W, MOD_H, Theme.alpha(accent, 0x38));
-			if (hover) Theme.rect(ctx, x, ry, WIN_W, MOD_H, 0x22FFFFFF);
-			if (on) Theme.rect(ctx, x, ry, 2, MOD_H, accent);
-			int tc = on ? Theme.WHITE : (m.on == null ? Theme.accentLight() : Theme.GRAY);
-			ctx.drawText(textRenderer, m.name, x + 8, ry + 5, tc, false);
-			if (!m.settings.isEmpty()) {
-				ctx.drawText(textRenderer, isOpen(m) ? "v" : ">", x + WIN_W - 11, ry + 5, Theme.GRAY, false);
+		// ust cubuk
+		Theme.round(ctx, wx + 1, wy + 1, ww - 2, TOP - 1, 0xF00B0714);
+		ctx.fill(wx + 1, wy + TOP, wx + ww - 1, wy + TOP + 1, Theme.alpha(accent, 0x70));
+
+		int tx = wx + 64;
+		for (int i = 0; i < TABS.length; i++) {
+			final int idx = i;
+			Text label = Text.literal(TABS[i]).styled(s -> s.withBold(true));
+			int tw = textRenderer.getWidth(label) + 16;
+			int ty = wy + 7;
+			boolean sel = tab == i;
+			boolean hov = live && in(tx, ty, tw, 18, mx, my);
+			Theme.round(ctx, tx, ty, tw, 18, sel ? Theme.alpha(accent, 0x40) : (hov ? 0x33FFFFFF : 0x22FFFFFF));
+			if (sel) {
+				Theme.roundOutline(ctx, tx, ty, tw, 18, accent);
+				ctx.fill(tx + 4, ty + 21, tx + tw - 4, ty + 22, accent);
 			}
-			if (live) hits.add(new Hit(Kind.MODULE, x, ry, WIN_W, MOD_H, w, m, null));
-			ry += MOD_H;
+			ctx.drawText(textRenderer, label, tx + 8, ty + 5, sel ? Theme.WHITE : Theme.GRAY, false);
+			hit(tx, ty, tw, 18, b -> {
+				if (b != 0) return;
+				if (idx == 1) {
+					client.setScreen(new HudEditScreen());
+				} else {
+					tab = idx;
+					openMod = null;
+				}
+			});
+			tx += tw + 6;
+		}
 
-			if (isOpen(m)) {
-				for (Setting s : m.settings) {
-					int sh = s.height();
-					Theme.rect(ctx, x, ry, WIN_W, sh, 0xB0080A10);
-					int sx = x + 7;
-					int sw = WIN_W - 14;
-					boolean sHover = live && mx >= sx && mx < sx + sw && my >= ry && my < ry + sh;
-					s.draw(ctx, textRenderer, sx, ry + 1, sw, sHover);
-					if (live) hits.add(new Hit(Kind.SETTING, sx, ry, sw, sh, w, m, s));
-					ry += sh;
+		// tema acilir menusu + kapat
+		int dx = wx + ww - 128;
+		Theme.round(ctx, dx, wy + 7, 92, 18, 0xFF18102A);
+		Theme.roundOutline(ctx, dx, wy + 7, 92, 18, Theme.alpha(accent, 0x80));
+		String tn = textRenderer.trimToWidth("TEMA: " + up(Theme.NAMES[Theme.index()]), 76);
+		ctx.drawText(textRenderer, tn, dx + 6, wy + 12, Theme.WHITE, false);
+		ctx.drawText(textRenderer, "v", dx + 82, wy + 12, Theme.accentLight(), false);
+		hit(dx, wy + 7, 92, 18, b -> themeOpen = !themeOpen);
+
+		ctx.drawText(textRenderer, "X", wx + ww - 18, wy + 12, Theme.GRAY, false);
+		hit(wx + ww - 24, wy + 7, 18, 18, b -> close());
+
+		if (tab == 0) {
+			drawSidebar(ctx, mx, my);
+			drawModules(ctx, mx, my);
+		} else if (tab == 2) {
+			drawGlobal(ctx, mx, my);
+		}
+
+		if (openMod != null) drawDrawer(ctx, mx, my);
+
+		if (themeOpen) {
+			for (int i = 0; i < Theme.count(); i++) {
+				final int idx = i;
+				int iy = wy + 27 + i * 16;
+				boolean hov = live && in(dx, iy, 92, 16, mx, my);
+				Theme.round(ctx, dx, iy, 92, 16, hov ? 0xFF2A1C48 : 0xFF18102A);
+				Theme.rect(ctx, dx + 5, iy + 4, 8, 8, Theme.presetColor(i));
+				ctx.drawText(textRenderer, up(Theme.NAMES[i]), dx + 17, iy + 4, Theme.WHITE, false);
+				hit(dx, iy, 92, 16, b -> {
+					N55Config.I.themeIndex = idx;
+					N55Config.save();
+					themeOpen = false;
+				});
+			}
+		}
+	}
+
+	private void drawSidebar(DrawContext ctx, int mx, int my) {
+		int accent = Theme.accent();
+		int x = wx + 8;
+		int y = wy + TOP + 10;
+		for (Cat c : Cat.values()) {
+			final Cat cc = c;
+			boolean sel = cat == c && query.isEmpty();
+			boolean hov = live && in(x, y, SIDE - 12, 24, mx, my);
+			Theme.round(ctx, x, y, SIDE - 12, 24, sel ? Theme.alpha(accent, 0x38) : (hov ? 0x44FFFFFF : 0x66141020));
+			Theme.roundOutline(ctx, x, y, SIDE - 12, 24, sel ? Theme.alpha(accent, 0xB0) : 0x30FFFFFF);
+			if (sel) ctx.fill(x, y + 4, x + 2, y + 20, accent);
+			ctx.drawText(textRenderer, Text.literal(c.label).styled(s -> s.withBold(true)), x + 9, y + 8,
+				sel ? Theme.WHITE : Theme.GRAY, false);
+			String n = String.valueOf(Modules.byCat(c).size());
+			ctx.drawText(textRenderer, n, x + SIDE - 12 - 8 - textRenderer.getWidth(n), y + 8, Theme.GRAY, false);
+			hit(x, y, SIDE - 12, 24, b -> {
+				cat = cc;
+				scroll = 0;
+				search.setText("");
+			});
+			y += 30;
+		}
+
+		// adil oyun kilidi
+		int ly = wy + wh - 34;
+		Theme.round(ctx, x, ly, SIDE - 12, 24, 0x66141020);
+		Theme.roundOutline(ctx, x, ly, SIDE - 12, 24, 0x30FFFFFF);
+		ctx.drawText(textRenderer, Text.literal("ADİL OYUN").styled(s -> s.withBold(true)), x + 8, ly + 8, Theme.GRAY, false);
+		int kx = x + SIDE - 12 - 16;
+		Theme.outline(ctx, kx + 1, ly + 6, 6, 5, Theme.GRAY);
+		Theme.rect(ctx, kx, ly + 10, 8, 6, Theme.GRAY);
+	}
+
+	private void drawModules(DrawContext ctx, int mx, int my) {
+		int accent = Theme.accent();
+		int cx = wx + SIDE + 10;
+		int cw = ww - SIDE - 20;
+		int vy = wy + TOP + 34;
+		int vh = wh - TOP - 42;
+
+		List<Mod> list = query.isEmpty() ? Modules.byCat(cat) : Modules.search(query);
+
+		// arama kutusu
+		int sw = Math.min(180, cw - 80);
+		int sy = wy + TOP + 8;
+		Theme.round(ctx, cx, sy, sw, 18, 0xAA0A0612);
+		Theme.roundOutline(ctx, cx, sy, sw, 18, 0x40FFFFFF);
+		Theme.outline(ctx, cx + 5, sy + 5, 6, 6, Theme.GRAY);
+		ctx.fill(cx + 10, sy + 10, cx + 12, sy + 12, Theme.GRAY);
+		search.setX(cx + 17);
+		search.setY(sy + 5);
+		search.setWidth(sw - 22);
+		if (search.visible) search.render(ctx, mx, my, 0f);
+		String cnt = list.size() + " MODÜL";
+		ctx.drawText(textRenderer, cnt, cx + cw - textRenderer.getWidth(cnt), sy + 5, Theme.GRAY, false);
+
+		int cardW = (cw - 6) / 2;
+		int rows = (list.size() + 1) / 2;
+		int total = Math.max(0, rows * (CARD_H + GAP) - GAP);
+		maxScroll = Math.max(0, total - vh);
+		scroll = Math.max(0, Math.min(scroll, maxScroll));
+
+		ctx.enableScissor(cx - 2, vy, cx + cw + 2, vy + vh);
+		for (int i = 0; i < list.size(); i++) {
+			Mod m = list.get(i);
+			int x = cx + (i % 2) * (cardW + 6);
+			int y = vy + (i / 2) * (CARD_H + GAP) - scroll;
+			if (y + CARD_H < vy || y > vy + vh) continue;
+
+			boolean on = m.enabled();
+			boolean inView = my >= vy && my < vy + vh;
+			boolean hov = live && inView && in(x, y, cardW, CARD_H, mx, my);
+			Theme.round(ctx, x, y, cardW, CARD_H, hov ? 0xCC20163A : 0xAA140E22);
+			Theme.roundOutline(ctx, x, y, cardW, CARD_H, on ? Theme.alpha(accent, 0xB0) : 0x30FFFFFF);
+			if (on) ctx.fill(x, y + 4, x + 2, y + CARD_H - 4, accent);
+
+			ctx.drawText(textRenderer, Text.literal(up(m.name)).styled(s -> s.withBold(true)), x + 8, y + 5,
+				on ? Theme.accentLight() : Theme.WHITE, false);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(m.desc, cardW - 62), x + 8, y + 16, 0xFF7A7590, false);
+
+			int bx = x + cardW - 52;
+			int by = y + (CARD_H - 14) / 2;
+			boolean bh = live && inView && in(bx, by, 14, 14, mx, my);
+			Theme.round(ctx, bx, by, 14, 14, bh ? 0xFF2A1C48 : 0xFF1A1228);
+			Theme.roundOutline(ctx, bx, by, 14, 14, 0x40FFFFFF);
+			for (int l = 0; l < 3; l++) ctx.fill(bx + 3, by + 4 + l * 3, bx + 11, by + 5 + l * 3, Theme.GRAY);
+			Theme.pill(ctx, x + cardW - 30, y + (CARD_H - 10) / 2, on);
+
+			// tiklama bolgeleri (gorunur alana kirpilmis)
+			int cy1 = Math.max(y, vy);
+			int cy2 = Math.min(y + CARD_H, vy + vh);
+			if (cy2 > cy1) {
+				hit(x, cy1, cardW, cy2 - cy1, b -> {
+					if (b == 0) m.setEnabled(!m.enabled());
+					else if (b == 1 && !m.opts.isEmpty()) openMod = m;
+				});
+				int by1 = Math.max(by, vy);
+				int by2 = Math.min(by + 14, vy + vh);
+				if (by2 > by1) {
+					hit(bx, by1, 14, by2 - by1, b -> {
+						if (b == 0 && !m.opts.isEmpty()) openMod = m;
+					});
 				}
 			}
 		}
-		Theme.outline(ctx, x, y, WIN_W, TITLE_H + ch, Theme.alpha(accent, 0x90));
+		ctx.disableScissor();
+
+		if (maxScroll > 0) {
+			int tx = wx + ww - 7;
+			ctx.fill(tx, vy, tx + 3, vy + vh, 0x22FFFFFF);
+			int th = Math.max(16, vh * vh / total);
+			int ty = vy + (int) ((vh - th) * (scroll / (float) maxScroll));
+			ctx.fill(tx, ty, tx + 3, ty + th, Theme.alpha(accent, 0xC0));
+		}
+		if (list.isEmpty()) {
+			ctx.drawText(textRenderer, "Eşleşen modül yok.", cx, vy + 6, Theme.GRAY, false);
+		}
+	}
+
+	private void drawGlobal(DrawContext ctx, int mx, int my) {
+		int cx = wx + SIDE + 10;
+		int cw = Math.min(ww - SIDE - 20, 320);
+		int y = wy + TOP + 12;
+		for (Opt o : globalOpts) {
+			int h = o.height() + 10;
+			Theme.round(ctx, cx, y, cw, h, 0xAA140E22);
+			Theme.roundOutline(ctx, cx, y, cw, h, 0x30FFFFFF);
+			boolean hov = live && in(cx + 10, y + 5, cw - 20, o.height(), mx, my);
+			o.draw(ctx, textRenderer, cx + 10, y + 5, cw - 20, hov);
+			if (live) hits.add(new Hit(cx + 10, y + 5, cw - 20, o.height(), null, o));
+			y += h + 5;
+		}
+	}
+
+	private List<String> wrap(String s, int w) {
+		List<String> out = new ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : s.split(" ")) {
+			String test = line.length() == 0 ? word : line + " " + word;
+			if (textRenderer.getWidth(test) > w && line.length() > 0) {
+				out.add(line.toString());
+				line = new StringBuilder(word);
+			} else {
+				line = new StringBuilder(test);
+			}
+		}
+		if (line.length() > 0) out.add(line.toString());
+		return out;
+	}
+
+	private void drawDrawer(DrawContext ctx, int mx, int my) {
+		Mod m = openMod;
+		int accent = Theme.accent();
+		ctx.fill(wx + 1, wy + TOP + 1, wx + ww - 1, wy + wh - 1, 0xAA000000);
+		hit(wx, wy + TOP, ww, wh - TOP, b -> openMod = null);
+
+		int dw = Math.min(214, ww - 40);
+		int dx = wx + ww - dw - 10;
+		int dy = wy + TOP + 8;
+		int dh = wh - TOP - 18;
+		Theme.round(ctx, dx, dy, dw, dh, 0xF2120C1E);
+		Theme.roundOutline(ctx, dx, dy, dw, dh, Theme.alpha(accent, 0xB0));
+		hit(dx, dy, dw, dh, b -> {
+		});
+
+		ctx.drawText(textRenderer, Text.literal(up(m.name)).styled(s -> s.withBold(true)), dx + 10, dy + 8,
+			Theme.accentLight(), false);
+		ctx.drawText(textRenderer, "X", dx + dw - 16, dy + 8, Theme.GRAY, false);
+		hit(dx + dw - 22, dy + 4, 18, 16, b -> openMod = null);
+
+		int y = dy + 22;
+		for (String l : wrap(m.desc, dw - 20)) {
+			ctx.drawText(textRenderer, l, dx + 10, y, 0xFF7A7590, false);
+			y += 10;
+		}
+		y += 4;
+		ctx.fill(dx + 8, y, dx + dw - 8, y + 1, Theme.alpha(accent, 0x50));
+		y += 6;
+
+		boolean on = m.enabled();
+		boolean hov = live && in(dx + 10, y, dw - 20, 16, mx, my);
+		ctx.drawText(textRenderer, "Aktif", dx + 10, y + 4, hov ? Theme.WHITE : Theme.GRAY, false);
+		Theme.pill(ctx, dx + dw - 32, y + 3, on);
+		hit(dx + 10, y, dw - 20, 16, b -> {
+			if (b == 0) m.setEnabled(!m.enabled());
+		});
+		y += 20;
+
+		ctx.enableScissor(dx, y, dx + dw, dy + dh - 2);
+		for (Opt o : m.opts) {
+			int h = o.height();
+			boolean oh = live && in(dx + 10, y, dw - 20, h, mx, my);
+			o.draw(ctx, textRenderer, dx + 10, y, dw - 20, oh);
+			if (live) hits.add(new Hit(dx + 10, y, dw - 20, h, null, o));
+			y += h + 4;
+		}
+		ctx.disableScissor();
 	}
 
 	// ---------------- girdi ----------------
@@ -443,45 +433,20 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (introRunning()) {
-			skipIntro();
+			t0 = System.currentTimeMillis() - (long) INTRO_MS - 50L;
 			return true;
 		}
 		double mx = click.x();
 		double my = click.y();
 		int btn = click.button();
-
 		for (int i = hits.size() - 1; i >= 0; i--) {
 			Hit h = hits.get(i);
 			if (mx < h.x() || mx >= h.x() + h.w() || my < h.y() || my >= h.y() + h.h()) continue;
-
-			switch (h.kind()) {
-				case TITLE -> {
-					if (btn == 0) {
-						order.remove(h.win());
-						order.add(h.win());
-						dragWin = h.win();
-						grabX = (int) mx - h.x();
-						grabY = (int) my - h.y();
-					}
-				}
-				case MODULE -> {
-					Module m = h.mod();
-					if (btn == 0) {
-						if (m.action != null) {
-							m.action.run();
-						} else if (m.set != null) {
-							m.set.accept(!m.on.getAsBoolean());
-						} else {
-							toggleOpen(m);
-						}
-					} else if (btn == 1) {
-						toggleOpen(m);
-					}
-				}
-				case SETTING -> {
-					h.setting().click(mx, h.x(), h.w(), btn);
-					if (btn == 0 && h.setting() instanceof Slider) dragSlider = h;
-				}
+			if (h.opt() != null) {
+				h.opt().click(mx, h.x(), h.w(), btn);
+				if (btn == 0 && h.opt().draggable()) dragOpt = h;
+			} else {
+				h.click().accept(btn);
 			}
 			return true;
 		}
@@ -490,16 +455,8 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
-		if (dragWin != null) {
-			int nx = (int) click.x() - grabX;
-			int ny = (int) click.y() - grabY;
-			nx = Math.max(0, Math.min(nx, Math.max(0, width - WIN_W)));
-			ny = Math.max(0, Math.min(ny, Math.max(0, height - TITLE_H)));
-			setWinPos(dragWin, nx, ny);
-			return true;
-		}
-		if (dragSlider != null) {
-			dragSlider.setting().drag(click.x(), dragSlider.x(), dragSlider.w());
+		if (dragOpt != null) {
+			dragOpt.opt().drag(click.x(), dragOpt.x(), dragOpt.w());
 			return true;
 		}
 		return super.mouseDragged(click, offsetX, offsetY);
@@ -507,13 +464,21 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(Click click) {
-		if (dragWin != null || dragSlider != null) {
-			dragWin = null;
-			dragSlider = null;
+		if (dragOpt != null) {
+			dragOpt = null;
 			N55Config.save();
 			return true;
 		}
 		return super.mouseReleased(click);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		if (tab == 0 && openMod == null) {
+			scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (verticalAmount * 18)));
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
 	}
 
 	@Override

@@ -6,12 +6,17 @@ import net.minecraft.text.Text;
 
 import java.util.Random;
 
-/** Acilis animasyonu: dondurulen 3D 55N logosu, yildiz tuneli ve sok dalgasi. */
+/** Gorsel efektler: nebula arka plan, dondurulen 3D 55N logosu, yildiz tuneli ve sok dalgasi. */
 final class Fx {
 	private static final int N = 90;
 	private static final float[] ANGLE = new float[N];
 	private static final float[] SPEED = new float[N];
 	private static final float[] PHASE = new float[N];
+
+	private static final int S = 70;
+	private static final float[] SX = new float[S];
+	private static final float[] SY = new float[S];
+	private static final float[] SP = new float[S];
 
 	static {
 		Random r = new Random(55);
@@ -19,6 +24,11 @@ final class Fx {
 			ANGLE[i] = (float) (r.nextDouble() * Math.PI * 2.0);
 			SPEED[i] = 0.25f + r.nextFloat() * 0.55f;
 			PHASE[i] = r.nextFloat();
+		}
+		for (int i = 0; i < S; i++) {
+			SX[i] = r.nextFloat();
+			SY[i] = r.nextFloat();
+			SP[i] = r.nextFloat();
 		}
 	}
 
@@ -47,6 +57,33 @@ final class Fx {
 		float c3 = c1 + 1f;
 		float u = t - 1f;
 		return 1f + c3 * u * u * u + c1 * u * u;
+	}
+
+	/** Nebula: koyu uzay, yavasca suzulen renkli bulutlar ve yanip sonen yildizlar. */
+	static void nebula(DrawContext c, int w, int h, long now, boolean animated) {
+		double t = animated ? now / 1000.0 : 0.0;
+		c.fill(0, 0, w, h, 0xB4050310);
+
+		int[] cols = {Theme.accent(), Theme.secondary(), Theme.accentLight(), Theme.secondary(), Theme.accent()};
+		float base = Math.min(w, h);
+		for (int i = 0; i < 5; i++) {
+			int bx = (int) (w * (0.5 + 0.40 * Math.sin(t * 0.13 + i * 1.7)));
+			int by = (int) (h * (0.5 + 0.38 * Math.cos(t * 0.11 + i * 2.3)));
+			float r = base * (0.34f + 0.07f * (float) Math.sin(t * 0.21 + i));
+			for (int k = 0; k < 6; k++) {
+				int rr = (int) (r * (1f - k / 6f));
+				Theme.discStep(c, bx, by, rr, Theme.alpha(cols[i], 9), Math.max(2, rr / 36));
+			}
+		}
+
+		for (int i = 0; i < S; i++) {
+			float tw = (float) (0.5 + 0.5 * Math.sin(t * 1.6 + SP[i] * 6.28));
+			int a = (int) (30 + 110 * tw);
+			int x = (int) (SX[i] * w);
+			int y = (int) (SY[i] * h);
+			int sz = i % 9 == 0 ? 2 : 1;
+			c.fill(x, y, x + sz, y + sz, Theme.alpha(0xFFFFFFFF, a));
+		}
 	}
 
 	/** Merkezden disari akan yildizlar (hiperuzay efekti). */
@@ -88,7 +125,6 @@ final class Fx {
 	static void logo(DrawContext c, TextRenderer tr, float cx, float cy, float scale, float angle, float alpha) {
 		if (scale < 0.05f) return;
 
-		// Yumusak parlama
 		int gr = (int) (scale * 12f);
 		float pulse = 0.85f + 0.15f * (float) Math.sin(System.currentTimeMillis() / 350.0);
 		Theme.disc(c, (int) cx, (int) cy, gr, Theme.alpha(Theme.accent(), (int) (16 * alpha * pulse)));

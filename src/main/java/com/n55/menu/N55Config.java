@@ -11,7 +11,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Ayarlar. .minecraft/config/n55menu.json dosyasinda saklanir. */
 public final class N55Config {
@@ -20,25 +22,23 @@ public final class N55Config {
 
 	public static N55Config I = new N55Config();
 
+	// Yetkili ve envanter modulleri (eski ayarlar, uyumluluk icin ayri tutulur)
 	public boolean inventoryEnabled = true;
-	public boolean showHotbarRow = true;
 	public boolean staffEnabled = true;
 	public boolean staffAlert = true;
 	public boolean autoKeywords = true;
+
+	// Genel
 	public boolean introEnabled = true;
+	public boolean nebula = true;
 	public int themeIndex = 0;
 
-	public int invX = 6;
-	public int invY = 6;
-	public float invScale = 1.0f;
-
-	public int staffX = 6;
-	public int staffY = 96;
-	public float staffScale = 1.0f;
-
-	/** Menu pencerelerinin konumu. -1 = otomatik. */
-	public int[] winX = {-1, -1, -1};
-	public int[] winY = {-1, -1, -1};
+	// Modul ayarlari: "modulId" ve "modulId.ayarAnahtari" seklinde
+	public Map<String, Boolean> enabled = new HashMap<>();
+	public Map<String, Boolean> flags = new HashMap<>();
+	public Map<String, Float> nums = new HashMap<>();
+	public Map<String, Integer> picks = new HashMap<>();
+	public Map<String, int[]> pos = new HashMap<>();
 
 	/** Rutbe secicide isaretlenen yetkili rutbeleri (normalize edilmis anahtarlar). */
 	public List<String> staffRanks = new ArrayList<>();
@@ -48,7 +48,7 @@ public final class N55Config {
 
 	/**
 	 * Tab listesindeki rutbe on eki bu kelimelerden biriyse oyuncu yetkili sayilir.
-	 * Buyuk/kucuk harf, Turkce harfler ve ozel yazi tipleri (kucuk buyuk harf vb.) normalize edilir.
+	 * Buyuk/kucuk harf, Turkce harfler ve ozel yazi tipleri normalize edilir.
 	 */
 	public List<String> staffKeywords = new ArrayList<>(List.of(
 		"owner", "founder", "admin", "administrator", "mod", "moderator", "helper", "staff",
@@ -66,10 +66,11 @@ public final class N55Config {
 				if (loaded.staffNames == null) loaded.staffNames = new ArrayList<>();
 				if (loaded.staffRanks == null) loaded.staffRanks = new ArrayList<>();
 				if (loaded.staffKeywords == null) loaded.staffKeywords = new ArrayList<>();
-				if (loaded.winX == null || loaded.winX.length < 3) loaded.winX = new int[] {-1, -1, -1};
-				if (loaded.winY == null || loaded.winY.length < 3) loaded.winY = new int[] {-1, -1, -1};
-				loaded.invScale = clampScale(loaded.invScale);
-				loaded.staffScale = clampScale(loaded.staffScale);
+				if (loaded.enabled == null) loaded.enabled = new HashMap<>();
+				if (loaded.flags == null) loaded.flags = new HashMap<>();
+				if (loaded.nums == null) loaded.nums = new HashMap<>();
+				if (loaded.picks == null) loaded.picks = new HashMap<>();
+				if (loaded.pos == null) loaded.pos = new HashMap<>();
 				I = loaded;
 			}
 		} catch (Exception e) {
@@ -86,25 +87,20 @@ public final class N55Config {
 	}
 
 	public void resetPositions() {
-		invX = 6;
-		invY = 6;
-		staffX = 6;
-		staffY = 96;
+		pos.clear();
 		save();
 	}
 
-	public void resetLayout() {
-		resetPositions();
-		invScale = 1.0f;
-		staffScale = 1.0f;
-		winX = new int[] {-1, -1, -1};
-		winY = new int[] {-1, -1, -1};
+	public void resetAll() {
+		enabled.clear();
+		flags.clear();
+		nums.clear();
+		picks.clear();
+		pos.clear();
+		inventoryEnabled = true;
+		staffEnabled = true;
+		staffAlert = true;
+		autoKeywords = true;
 		save();
-	}
-
-	public static float clampScale(float v) {
-		if (Float.isNaN(v)) return 1.0f;
-		v = Math.max(0.5f, Math.min(2.0f, v));
-		return Math.round(v * 10f) / 10f;
 	}
 }

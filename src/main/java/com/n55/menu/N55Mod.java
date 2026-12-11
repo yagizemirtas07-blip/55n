@@ -3,8 +3,10 @@ package com.n55.menu;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
@@ -14,14 +16,18 @@ public class N55Mod implements ClientModInitializer {
 	public static final String ID = "n55menu";
 
 	private static KeyBinding openKey;
+	static KeyBinding zoomKey;
 
 	@Override
 	public void onInitializeClient() {
 		N55Config.load();
+		Modules.init();
 
 		KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(ID, "main"));
 		openKey = KeyBindingHelper.registerKeyBinding(
 			new KeyBinding("key." + ID + ".open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+		zoomKey = KeyBindingHelper.registerKeyBinding(
+			new KeyBinding("key." + ID + ".zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openKey.wasPressed()) {
@@ -29,10 +35,25 @@ public class N55Mod implements ClientModInitializer {
 					client.setScreen(new ClickGuiScreen(true));
 				}
 			}
+			Modules.tick(client);
 			StaffTracker.tick(client);
 		});
 
 		HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, Identifier.of(ID, "panels"),
-			(context, tickCounter) -> Panels.renderHud(context));
+			(context, tickCounter) -> Modules.renderHud(context));
+
+		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (context, tickCounter) -> {
+			MinecraftClient mc = MinecraftClient.getInstance();
+			if (Modules.CROSSHAIR.enabled()) {
+				if (mc.options.getPerspective().isFirstPerson() && !mc.options.hudHidden) {
+					Modules.CROSSHAIR.draw(context, mc);
+				}
+			} else {
+				original.render(context, tickCounter);
+			}
+		});
+
+		ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) ->
+			overlay || !Modules.CHATTIME.enabled() ? message : Modules.CHATTIME.stamp(message));
 	}
 }
