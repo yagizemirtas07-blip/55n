@@ -38,19 +38,25 @@ public final class Panels {
 		return Text.literal("Yetkililer (" + count + ")");
 	}
 
+	private static String emptyHint() {
+		return "Tab: " + StaffTracker.tabCount() + " oyuncu";
+	}
+
 	private static int staffW(TextRenderer tr, List<Text> list) {
-		int w = 4 + tr.getWidth(Theme.brand()) + 4 + tr.getWidth(staffTitle(list.size())) + 6;
+		int w = 4 + tr.getWidth(Theme.brand()) + 4 + tr.getWidth(staffTitle(list.size())) + 12;
 		if (list.isEmpty()) {
-			w = Math.max(w, tr.getWidth("Aktif yetkili yok") + 12);
+			w = Math.max(w, tr.getWidth("Aktif yetkili yok") + 14);
+			w = Math.max(w, tr.getWidth(emptyHint()) + 14);
 		}
 		for (Text t : list) {
-			w = Math.max(w, tr.getWidth(t) + 16);
+			w = Math.max(w, tr.getWidth(t) + 18);
 		}
 		return w;
 	}
 
 	private static int staffH(List<Text> list) {
-		return Theme.HEADER + 4 + Math.max(1, list.size()) * LINE + 3;
+		int rows = list.isEmpty() ? 2 : list.size();
+		return Theme.HEADER + 4 + rows * LINE + 3;
 	}
 
 	// ---------- sinirlar (ekran koordinatlari) ----------
@@ -141,6 +147,7 @@ public final class Panels {
 		int y = Theme.HEADER + 4;
 		if (list.isEmpty()) {
 			ctx.drawText(tr, "Aktif yetkili yok", 6, y, Theme.GRAY, false);
+			ctx.drawText(tr, emptyHint(), 6, y + LINE, Theme.GRAY, false);
 		} else {
 			for (Text t : list) {
 				Theme.rect(ctx, 5, y + 3, 3, 3, Theme.GREEN);

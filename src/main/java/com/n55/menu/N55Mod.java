@@ -26,7 +26,7 @@ public class N55Mod implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openKey.wasPressed()) {
 				if (client.currentScreen == null) {
-					client.setScreen(new MenuScreen());
+					client.setScreen(new ClickGuiScreen(true));
 				}
 			}
 			StaffTracker.tick(client);

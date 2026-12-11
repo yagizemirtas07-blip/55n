@@ -22,7 +22,7 @@ public class HudEditScreen extends Screen {
 
 	@Override
 	protected void init() {
-		addDrawableChild(ButtonWidget.builder(Text.literal("Bitti"), b -> client.setScreen(new MenuScreen()))
+		addDrawableChild(ButtonWidget.builder(Text.literal("Bitti"), b -> client.setScreen(new ClickGuiScreen(false)))
 			.dimensions(width / 2 - 105, height - 30, 100, 20).build());
 		addDrawableChild(ButtonWidget.builder(Text.literal("Sıfırla"), b -> N55Config.I.resetPositions())
 			.dimensions(width / 2 + 5, height - 30, 100, 20).build());
@@ -48,7 +48,7 @@ public class HudEditScreen extends Screen {
 	}
 
 	private void frame(DrawContext ctx, Panels.Rect r, boolean active) {
-		Theme.outline(ctx, r.x() - 2, r.y() - 2, r.w() + 4, r.h() + 4, active ? Theme.WHITE : Theme.BLUE_LIGHT);
+		Theme.outline(ctx, r.x() - 2, r.y() - 2, r.w() + 4, r.h() + 4, active ? Theme.WHITE : Theme.accentLight());
 	}
 
 	@Override

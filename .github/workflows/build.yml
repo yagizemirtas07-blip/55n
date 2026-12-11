@@ -27,7 +27,15 @@ jobs:
           gradle-version: current
 
       - name: Derle
-        run: gradle build --no-daemon
+        run: |
+          set -o pipefail
+          gradle build --no-daemon 2>&1 | tee build.log
+
+      - name: Derleme hatalarini goster
+        if: failure()
+        run: |
+          msg=$(grep -E "error:|warning: \[|\.java:[0-9]+|What went wrong|Execution failed" -A2 build.log | head -80 | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::error title=Derleme hatasi::${msg}"
 
       - name: Jar'i yukle
         uses: actions/upload-artifact@v4
