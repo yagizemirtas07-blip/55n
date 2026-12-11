@@ -87,6 +87,14 @@ final class Modules {
 		return out;
 	}
 
+	/** Modulu acar/kapatir ve bildirim gosterir. */
+	static void toggle(Mod m) {
+		boolean v = !m.enabled();
+		m.setEnabled(v);
+		Notify.push(Text.literal(m.name + (v ? " açıldı" : " kapandı"))
+			.formatted(v ? Formatting.GREEN : Formatting.RED));
+	}
+
 	static void tick(MinecraftClient mc) {
 		for (Mod m : ALL) m.tick(mc);
 	}
@@ -100,6 +108,7 @@ final class Modules {
 			if (m instanceof HudMod h) h.render(ctx, mc);
 			m.overlay(ctx, mc);
 		}
+		Notify.render(ctx, mc);
 	}
 
 	// =====================================================================

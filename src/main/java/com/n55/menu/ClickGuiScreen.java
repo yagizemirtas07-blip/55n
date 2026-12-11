@@ -56,10 +56,25 @@ public class ClickGuiScreen extends Screen {
 			N55Config.I.nebula = v;
 			N55Config.save();
 		}));
+		globalOpts.add(new Opt.Bool("Ekran bildirimleri", () -> N55Config.I.notify, v -> {
+			N55Config.I.notify = v;
+			N55Config.save();
+		}));
 		globalOpts.add(new Opt.Choice("Renk teması", Theme.NAMES, () -> N55Config.I.themeIndex, v -> {
 			N55Config.I.themeIndex = v;
 			N55Config.save();
 		}));
+		for (int i = 1; i <= 3; i++) {
+			final int n = i;
+			globalOpts.add(new Opt.Action("Profil " + n + " kaydet", () -> {
+				N55Config.saveProfile(n);
+				Notify.push(Text.literal("Profil " + n + " kaydedildi"));
+			}));
+			globalOpts.add(new Opt.Action("Profil " + n + " yükle", () -> {
+				boolean ok = N55Config.loadProfile(n);
+				Notify.push(Text.literal(ok ? "Profil " + n + " yüklendi" : "Profil " + n + " boş"));
+			}));
+		}
 		globalOpts.add(new Opt.Action("HUD konumlarını sıfırla", () -> N55Config.I.resetPositions()));
 		globalOpts.add(new Opt.Action("Tüm ayarları sıfırla", () -> N55Config.I.resetAll()));
 	}
@@ -325,7 +340,7 @@ public class ClickGuiScreen extends Screen {
 			int cy2 = Math.min(y + CARD_H, vy + vh);
 			if (cy2 > cy1) {
 				hit(x, cy1, cardW, cy2 - cy1, b -> {
-					if (b == 0) m.setEnabled(!m.enabled());
+					if (b == 0) Modules.toggle(m);
 					else if (b == 1 && !m.opts.isEmpty()) openMod = m;
 				});
 				int by1 = Math.max(by, vy);
@@ -416,7 +431,7 @@ public class ClickGuiScreen extends Screen {
 		ctx.drawText(textRenderer, "Aktif", dx + 10, y + 4, hov ? Theme.WHITE : Theme.GRAY, false);
 		Theme.pill(ctx, dx + dw - 32, y + 3, on);
 		hit(dx + 10, y, dw - 20, 16, b -> {
-			if (b == 0) m.setEnabled(!m.enabled());
+			if (b == 0) Modules.toggle(m);
 		});
 		y += 20;
 
@@ -429,6 +444,7 @@ public class ClickGuiScreen extends Screen {
 			y += h + 4;
 		}
 		ctx.disableScissor();
+		ctx.drawText(textRenderer, "Tuş: Ayarlar > Kontroller > 55N Menü", dx + 10, dy + dh - 12, 0xFF7A7590, false);
 	}
 
 	// ---------------- girdi ----------------

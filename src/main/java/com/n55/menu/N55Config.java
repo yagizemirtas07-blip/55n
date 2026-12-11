@@ -31,6 +31,7 @@ public final class N55Config {
 	// Genel
 	public boolean introEnabled = true;
 	public boolean nebula = true;
+	public boolean notify = true;
 	public int themeIndex = 0;
 
 	// Modul ayarlari: "modulId" ve "modulId.ayarAnahtari" seklinde
@@ -83,6 +84,40 @@ public final class N55Config {
 			GSON.toJson(I, w);
 		} catch (IOException e) {
 			System.err.println("[55N Menu] Ayar dosyasi yazilamadi: " + e);
+		}
+	}
+
+	/** Mevcut ayarlari profil dosyasina kaydeder (n55menu-profilN.json). */
+	public static void saveProfile(int n) {
+		Path p = FILE.resolveSibling("n55menu-profil" + n + ".json");
+		try (Writer w = Files.newBufferedWriter(p, StandardCharsets.UTF_8)) {
+			GSON.toJson(I, w);
+		} catch (IOException e) {
+			System.err.println("[55N Menu] Profil yazilamadi: " + e);
+		}
+	}
+
+	/** Profili yukler. Profil yoksa false doner. */
+	public static boolean loadProfile(int n) {
+		Path p = FILE.resolveSibling("n55menu-profil" + n + ".json");
+		if (!Files.exists(p)) return false;
+		try (Reader r = Files.newBufferedReader(p, StandardCharsets.UTF_8)) {
+			N55Config loaded = GSON.fromJson(r, N55Config.class);
+			if (loaded == null) return false;
+			if (loaded.staffNames == null) loaded.staffNames = new ArrayList<>();
+			if (loaded.staffRanks == null) loaded.staffRanks = new ArrayList<>();
+			if (loaded.staffKeywords == null) loaded.staffKeywords = new ArrayList<>();
+			if (loaded.enabled == null) loaded.enabled = new HashMap<>();
+			if (loaded.flags == null) loaded.flags = new HashMap<>();
+			if (loaded.nums == null) loaded.nums = new HashMap<>();
+			if (loaded.picks == null) loaded.picks = new HashMap<>();
+			if (loaded.pos == null) loaded.pos = new HashMap<>();
+			I = loaded;
+			save();
+			return true;
+		} catch (Exception e) {
+			System.err.println("[55N Menu] Profil okunamadi: " + e);
+			return false;
 		}
 	}
 

@@ -29,7 +29,19 @@ public class N55Mod implements ClientModInitializer {
 		zoomKey = KeyBindingHelper.registerKeyBinding(
 			new KeyBinding("key." + ID + ".zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
 
+		// Her modul icin Kontroller menusunden atanabilen (varsayilan bos) ac/kapat tusu
+		java.util.Map<Mod, KeyBinding> modKeys = new java.util.LinkedHashMap<>();
+		for (Mod m : Modules.ALL) {
+			modKeys.put(m, KeyBindingHelper.registerKeyBinding(new KeyBinding(
+				"key." + ID + ".mod." + m.id, InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category)));
+		}
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			for (var e : modKeys.entrySet()) {
+				while (e.getValue().wasPressed()) {
+					if (client.currentScreen == null) Modules.toggle(e.getKey());
+				}
+			}
 			while (openKey.wasPressed()) {
 				if (client.currentScreen == null) {
 					client.setScreen(new ClickGuiScreen(true));

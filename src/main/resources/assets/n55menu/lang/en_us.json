@@ -1,5 +1,24 @@
 {
   "key.n55menu.open": "Open 55N Menu",
   "key.n55menu.zoom": "Zoom (hold)",
-  "key.category.n55menu.main": "55N Menu"
+  "key.category.n55menu.main": "55N Menu",
+  "key.n55menu.mod.fps": "FPS Sayacı toggle",
+  "key.n55menu.mod.cps": "CPS Sayacı toggle",
+  "key.n55menu.mod.keys": "Tuş Göstergesi toggle",
+  "key.n55menu.mod.coords": "Koordinatlar toggle",
+  "key.n55menu.mod.ping": "Ping toggle",
+  "key.n55menu.mod.clock": "Saat toggle",
+  "key.n55menu.mod.speed": "Hız toggle",
+  "key.n55menu.mod.memory": "Bellek (RAM) toggle",
+  "key.n55menu.mod.armor": "Zırh Durumu toggle",
+  "key.n55menu.mod.effects": "Efekt Listesi toggle",
+  "key.n55menu.mod.items": "Eşya Sayacı toggle",
+  "key.n55menu.mod.inventory": "Envanter Paneli toggle",
+  "key.n55menu.mod.crosshair": "Crosshair toggle",
+  "key.n55menu.mod.zoom": "Zoom toggle",
+  "key.n55menu.mod.lowhealth": "Düşük Can Uyarısı toggle",
+  "key.n55menu.mod.stafflist": "Yetkili Listesi toggle",
+  "key.n55menu.mod.staffalert": "Yetkili Uyarısı toggle",
+  "key.n55menu.mod.sprint": "Otomatik Koşu toggle",
+  "key.n55menu.mod.chattime": "Sohbet Saati toggle"
 }

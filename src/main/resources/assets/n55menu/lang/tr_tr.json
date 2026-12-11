@@ -1,5 +1,24 @@
 {
   "key.n55menu.open": "55N Menüsünü Aç",
   "key.n55menu.zoom": "Yakınlaştır (basılı tut)",
-  "key.category.n55menu.main": "55N Menü"
+  "key.category.n55menu.main": "55N Menü",
+  "key.n55menu.mod.fps": "FPS Sayacı aç/kapat",
+  "key.n55menu.mod.cps": "CPS Sayacı aç/kapat",
+  "key.n55menu.mod.keys": "Tuş Göstergesi aç/kapat",
+  "key.n55menu.mod.coords": "Koordinatlar aç/kapat",
+  "key.n55menu.mod.ping": "Ping aç/kapat",
+  "key.n55menu.mod.clock": "Saat aç/kapat",
+  "key.n55menu.mod.speed": "Hız aç/kapat",
+  "key.n55menu.mod.memory": "Bellek (RAM) aç/kapat",
+  "key.n55menu.mod.armor": "Zırh Durumu aç/kapat",
+  "key.n55menu.mod.effects": "Efekt Listesi aç/kapat",
+  "key.n55menu.mod.items": "Eşya Sayacı aç/kapat",
+  "key.n55menu.mod.inventory": "Envanter Paneli aç/kapat",
+  "key.n55menu.mod.crosshair": "Crosshair aç/kapat",
+  "key.n55menu.mod.zoom": "Zoom aç/kapat",
+  "key.n55menu.mod.lowhealth": "Düşük Can Uyarısı aç/kapat",
+  "key.n55menu.mod.stafflist": "Yetkili Listesi aç/kapat",
+  "key.n55menu.mod.staffalert": "Yetkili Uyarısı aç/kapat",
+  "key.n55menu.mod.sprint": "Otomatik Koşu aç/kapat",
+  "key.n55menu.mod.chattime": "Sohbet Saati aç/kapat"
 }

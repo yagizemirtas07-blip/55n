@@ -187,6 +187,7 @@ public final class StaffTracker {
 
 	private static void chat(MinecraftClient mc, Text message) {
 		mc.inGameHud.getChatHud().addMessage(message);
+		Notify.push(message);
 	}
 
 	/** Anahtar kelime eslesmesi: tam esitlik, "sr"/"jr" on eki ya da uzun kelimelerde icerme. */
