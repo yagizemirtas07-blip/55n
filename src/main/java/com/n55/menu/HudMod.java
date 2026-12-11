@@ -26,6 +26,10 @@ abstract class HudMod extends Mod {
 		if (bgOpt) addBool("bg", "Arka plan", true);
 	}
 
+	HudMod(String id, String name, String desc, boolean defaultOn, int defX, int defY, boolean bgOpt) {
+		this(id, name, Cat.HUD, desc, defaultOn, defX, defY, bgOpt);
+	}
+
 	@Override
 	boolean isHud() {
 		return true;

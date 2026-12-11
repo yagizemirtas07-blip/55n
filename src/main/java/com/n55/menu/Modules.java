@@ -7,7 +7,7 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.status.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
@@ -660,7 +660,7 @@ final class Modules {
 		private static final int LINE = 10;
 
 		StaffHud() {
-			super("stafflist", "Yetkili Listesi", "Tab'da görünen yetkilileri otomatik bulup listeler.",
+			super("stafflist", "Yetkili Listesi", Cat.YETKILI, "Tab'da görünen yetkilileri otomatik bulup listeler.",
 				true, 5000, 6, false);
 			opts.add(new Opt.Bool("Rütbeden otomatik bul", () -> N55Config.I.autoKeywords, v -> {
 				N55Config.I.autoKeywords = v;
