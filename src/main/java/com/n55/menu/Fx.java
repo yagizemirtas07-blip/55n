@@ -52,6 +52,16 @@ final class Fx {
 		return t < 0.5f ? 2f * t * t : 1f - (float) Math.pow(-2f * t + 2f, 2) / 2f;
 	}
 
+	static float smooth(float t) {
+		t = clamp01(t);
+		return t * t * t * (t * (t * 6f - 15f) + 10f);
+	}
+
+	static float easeOutQuint(float t) {
+		float u = 1f - clamp01(t);
+		return 1f - u * u * u * u * u;
+	}
+
 	static float easeOutBack(float t) {
 		float c1 = 1.70158f;
 		float c3 = c1 + 1f;
@@ -133,7 +143,7 @@ final class Fx {
 
 		Text t = Text.literal("55N").styled(s -> s.withBold(true));
 		int tw = tr.getWidth(t);
-		final int layers = 28;
+		final int layers = 22;
 
 		// Yorunge halkalari (logo etrafinda donen 3D halka hissi)
 		long ms = System.currentTimeMillis();

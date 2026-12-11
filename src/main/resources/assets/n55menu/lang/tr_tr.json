@@ -20,5 +20,15 @@
   "key.n55menu.mod.stafflist": "Yetkili Listesi aç/kapat",
   "key.n55menu.mod.staffalert": "Yetkili Uyarısı aç/kapat",
   "key.n55menu.mod.sprint": "Otomatik Koşu aç/kapat",
-  "key.n55menu.mod.chattime": "Sohbet Saati aç/kapat"
+  "key.n55menu.mod.chattime": "Sohbet Saati aç/kapat",
+  "key.n55menu.mod.direction": "Pusula aç/kapat",
+  "key.n55menu.mod.worldtime": "Oyun Saati aç/kapat",
+  "key.n55menu.mod.session": "Oyun Süresi aç/kapat",
+  "key.n55menu.mod.helditem": "Eldeki Eşya aç/kapat",
+  "key.n55menu.mod.light": "Işık Seviyesi aç/kapat",
+  "key.n55menu.mod.serverinfo": "Sunucu Bilgisi aç/kapat",
+  "key.n55menu.mod.deathpos": "Ölüm Konumu aç/kapat",
+  "key.n55menu.mod.fpsgraph": "FPS Grafiği aç/kapat",
+  "key.n55menu.mod.border": "Ekran Çerçevesi aç/kapat",
+  "key.n55menu.mod.armorwarn": "Zırh Uyarısı aç/kapat"
 }

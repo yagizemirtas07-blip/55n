@@ -20,5 +20,15 @@
   "key.n55menu.mod.stafflist": "Yetkili Listesi toggle",
   "key.n55menu.mod.staffalert": "Yetkili Uyarısı toggle",
   "key.n55menu.mod.sprint": "Otomatik Koşu toggle",
-  "key.n55menu.mod.chattime": "Sohbet Saati toggle"
+  "key.n55menu.mod.chattime": "Sohbet Saati toggle",
+  "key.n55menu.mod.direction": "Pusula toggle",
+  "key.n55menu.mod.worldtime": "Oyun Saati toggle",
+  "key.n55menu.mod.session": "Oyun Süresi toggle",
+  "key.n55menu.mod.helditem": "Eldeki Eşya toggle",
+  "key.n55menu.mod.light": "Işık Seviyesi toggle",
+  "key.n55menu.mod.serverinfo": "Sunucu Bilgisi toggle",
+  "key.n55menu.mod.deathpos": "Ölüm Konumu toggle",
+  "key.n55menu.mod.fpsgraph": "FPS Grafiği toggle",
+  "key.n55menu.mod.border": "Ekran Çerçevesi toggle",
+  "key.n55menu.mod.armorwarn": "Zırh Uyarısı toggle"
 }

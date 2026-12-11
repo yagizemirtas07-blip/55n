@@ -13,7 +13,7 @@ import java.util.function.IntConsumer;
 
 /** 55N ana menusu: ust sekmeler, sol kategoriler, arama, iki sutun modul kartlari, nebula arka plan. */
 public class ClickGuiScreen extends Screen {
-	private static final float INTRO_MS = 2800f;
+	private static final float INTRO_MS = 2500f;
 	private static final int SIDE = 94;
 	private static final int TOP = 32;
 	private static final int CARD_H = 28;
@@ -135,33 +135,36 @@ public class ClickGuiScreen extends Screen {
 		float cxC = width / 2f;
 		float cyC = height / 2f;
 		if (running) {
-			float starA = 1f - Fx.clamp01((e - 1900f) / 700f);
+			float starA = 1f - Fx.smooth((e - 1300f) / 700f);
 			Fx.stars(ctx, width, height, cxC, cyC, e / 1000f, starA);
 			Fx.shock(ctx, cxC, cyC, e, width, height);
 		}
 
-		float slide = Fx.easeOutCubic(Fx.clamp01((e - 1900f) / 800f));
+		// pencere: logo ucarken yumusakca buyuyerek acilir
+		float slide = Fx.smooth((e - 1350f) / 900f);
 		if (slide > 0f) {
-			// kart gibi doner (Y ekseninde acilma) ve hafif yukaridan kayar
-			float flip = Math.max(0.03f, Fx.easeOutBack(slide));
+			float sc = Fx.lerp(0.86f, 1f, Fx.easeOutQuint(slide));
 			var m = ctx.getMatrices();
 			m.pushMatrix();
-			m.translate(wx + ww / 2f, wy + wh / 2f - (1f - slide) * 20f);
-			m.scale(flip, 1f);
+			m.translate(wx + ww / 2f, wy + wh / 2f + (1f - slide) * 14f);
+			m.scale(sc, sc);
 			m.translate(-(wx + ww / 2f), -(wy + wh / 2f));
 			drawWindow(ctx, mx, my);
+			int veil = (int) (200 * (1f - slide));
+			if (veil > 3) ctx.fill(wx - 2, wy - 2, wx + ww + 2, wy + wh + 2, Theme.alpha(0xFF050310, veil));
 			m.popMatrix();
 		}
 
-		// logo: ortadan sol ust kosege ucar
-		float fly = Fx.easeInOut(Fx.clamp01((e - 1400f) / 800f));
+		// logo: buyuyerek belirir, yavasca durur, sonra tek akista sol uste suzulur
+		float fly = Fx.smooth((e - 1000f) / 1100f);
 		float lx = Fx.lerp(cxC, wx + 30, fly);
 		float ly = Fx.lerp(cyC, wy + 16, fly);
-		float grow = Fx.easeOutBack(Fx.clamp01(e / 900f));
+		float grow = Fx.easeOutBack(Fx.clamp01(e / 800f));
 		float scale = Fx.lerp(7f, 1.5f, fly) * grow;
-		float spinP = Fx.clamp01(e / 1500f);
-		float spin = -(float) (Math.PI * 3.0) * (1f - Fx.easeOutCubic(spinP));
-		float sway = 0.45f * (float) Math.sin(now / 800.0) * (running ? spinP : 1f);
+		float spinP = Fx.clamp01(e / 1400f);
+		float spin = -(float) (Math.PI * 3.0) * (1f - Fx.easeOutQuint(spinP));
+		float swayAmp = running ? Fx.smooth((e - 900f) / 700f) : 1f;
+		float sway = 0.45f * (float) Math.sin(now / 800.0) * swayAmp;
 		Fx.logo(ctx, textRenderer, lx, ly, scale, spin + sway, 1f);
 
 		if (running) {
@@ -260,7 +263,9 @@ public class ClickGuiScreen extends Screen {
 			if (sel) ctx.fill(x, y + 4, x + 2, y + 20, accent);
 			ctx.drawText(textRenderer, Text.literal(c.label).styled(s -> s.withBold(true)), x + 9, y + 8,
 				sel ? Theme.WHITE : Theme.GRAY, false);
-			String n = String.valueOf(Modules.byCat(c).size());
+			int onCount = 0;
+			for (Mod mm : Modules.byCat(c)) if (mm.enabled()) onCount++;
+			String n = onCount + "/" + Modules.byCat(c).size();
 			ctx.drawText(textRenderer, n, x + SIDE - 12 - 8 - textRenderer.getWidth(n), y + 8, Theme.GRAY, false);
 			hit(x, y, SIDE - 12, 24, b -> {
 				cat = cc;
@@ -320,7 +325,8 @@ public class ClickGuiScreen extends Screen {
 			boolean inView = my >= vy && my < vy + vh;
 			boolean hov = live && inView && in(x, y, cardW, CARD_H, mx, my);
 			Theme.round(ctx, x, y, cardW, CARD_H, hov ? 0xCC20163A : 0xAA140E22);
-			Theme.roundOutline(ctx, x, y, cardW, CARD_H, on ? Theme.alpha(accent, 0xB0) : 0x30FFFFFF);
+			Theme.roundOutline(ctx, x, y, cardW, CARD_H,
+				on ? Theme.alpha(accent, 0xB0) : (hov ? Theme.alpha(accent, 0x70) : 0x30FFFFFF));
 			if (on) ctx.fill(x, y + 4, x + 2, y + CARD_H - 4, accent);
 
 			ctx.drawText(textRenderer, Text.literal(up(m.name)).styled(s -> s.withBold(true)), x + 8, y + 5,

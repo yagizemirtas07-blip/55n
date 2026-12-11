@@ -36,7 +36,16 @@ final class Modules {
 	static final EffectsHud EFFECTS = reg(new EffectsHud());
 	static final ItemsHud ITEMS = reg(new ItemsHud());
 	static final InventoryHud INVENTORY = reg(new InventoryHud());
+	static final MoreMods.DirectionHud DIRECTION = reg(new MoreMods.DirectionHud());
+	static final MoreMods.WorldTimeHud WORLDTIME = reg(new MoreMods.WorldTimeHud());
+	static final MoreMods.SessionHud SESSION = reg(new MoreMods.SessionHud());
+	static final MoreMods.HeldItemHud HELDITEM = reg(new MoreMods.HeldItemHud());
+	static final MoreMods.LightHud LIGHT = reg(new MoreMods.LightHud());
+	static final MoreMods.ServerHud SERVERINFO = reg(new MoreMods.ServerHud());
+	static final MoreMods.DeathPosHud DEATHPOS = reg(new MoreMods.DeathPosHud());
+	static final MoreMods.FpsGraphHud FPSGRAPH = reg(new MoreMods.FpsGraphHud());
 	// ---- GORSEL ----
+	static final MoreMods.ScreenBorderMod BORDER = reg(new MoreMods.ScreenBorderMod());
 	static final CrosshairMod CROSSHAIR = reg(new CrosshairMod());
 	static final ZoomMod ZOOM = reg(new ZoomMod());
 	static final LowHealthMod LOWHEALTH = reg(new LowHealthMod());
@@ -46,6 +55,7 @@ final class Modules {
 	// ---- YARDIMCI ----
 	static final ToggleSprintMod SPRINT = reg(new ToggleSprintMod());
 	static final ChatTimeMod CHATTIME = reg(new ChatTimeMod());
+	static final MoreMods.ArmorWarnMod ARMORWARN = reg(new MoreMods.ArmorWarnMod());
 
 	private Modules() {
 	}

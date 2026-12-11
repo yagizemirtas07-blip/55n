@@ -136,7 +136,9 @@ public final class StaffTracker {
 
 			// Rutbe adi on ekte degil de son ekte / adin yaninda olabilir: tum metne bak.
 			if (!isStaff && cfg.autoKeywords) {
+				String nameKey = norm(name).replace(" ", "");
 				for (Token tok : tokensIn(shown, null)) {
+					if (tok.key.equals(nameKey) || tok.key.contains(nameKey)) continue;
 					if (matches(tok.key, keywords)) isStaff = true;
 				}
 			}
@@ -149,6 +151,7 @@ public final class StaffTracker {
 			}
 
 			if (isStaff) {
+				shown = stripTier(shown);
 				out.add(shown);
 				String lower = name.toLowerCase(Locale.ROOT);
 				nameByLower.put(lower, name);
@@ -236,7 +239,7 @@ public final class StaffTracker {
 			while (j < limit && !Character.isWhitespace(sb.charAt(j)) && sb.charAt(j) != '|') j++;
 
 			String key = norm(sb.substring(i, j)).replace(" ", "");
-			if (!key.isEmpty()) {
+			if (!key.isEmpty() && !isTier(key)) {
 				MutableText sample = Text.literal("");
 				int k = i;
 				while (k < j) {
@@ -249,6 +252,55 @@ public final class StaffTracker {
 				out.add(new Token(key, sample, false));
 			}
 			i = j;
+		}
+		return out;
+	}
+
+	/** PvP seviye etiketi mi? (LT1..LT5, HT1..HT5, RLT/RHT) */
+	static boolean isTier(String key) {
+		return key.matches("r?[lh]t[0-9]{1,2}");
+	}
+
+	/** Gorunen metinden LT4 / HT4 gibi seviye etiketlerini cikarir; kalan stil aynen korunur. */
+	static Text stripTier(Text text) {
+		StringBuilder sb = new StringBuilder();
+		List<Style> styles = new ArrayList<>();
+		text.visit((style, str) -> {
+			for (int i = 0; i < str.length(); i++) {
+				sb.append(str.charAt(i));
+				styles.add(style);
+			}
+			return Optional.empty();
+		}, Style.EMPTY);
+
+		boolean[] drop = new boolean[sb.length()];
+		int i = 0;
+		while (i < sb.length()) {
+			if (Character.isWhitespace(sb.charAt(i))) {
+				i++;
+				continue;
+			}
+			int j = i;
+			while (j < sb.length() && !Character.isWhitespace(sb.charAt(j))) j++;
+			if (isTier(norm(sb.substring(i, j)).replace(" ", ""))) {
+				for (int k = i; k < j; k++) drop[k] = true;
+				if (j < sb.length()) drop[j] = true; // arkadaki bosluk
+			}
+			i = j;
+		}
+
+		MutableText out = Text.literal("");
+		int k = 0;
+		while (k < sb.length()) {
+			if (drop[k]) {
+				k++;
+				continue;
+			}
+			int e = k + 1;
+			Style st = styles.get(k);
+			while (e < sb.length() && !drop[e] && styles.get(e).equals(st)) e++;
+			out.append(Text.literal(sb.substring(k, e)).setStyle(st));
+			k = e;
 		}
 		return out;
 	}
