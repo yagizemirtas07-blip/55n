@@ -103,7 +103,7 @@ public final class StaffTracker {
 		Set<String> ranks = new HashSet<>(cfg.staffRanks);
 
 		Map<String, Token> tk = new HashMap<>();
-		List<Text> out = new ArrayList<>();
+		List<Object[]> ranked = new ArrayList<>();
 		Map<String, String> nameByLower = new LinkedHashMap<>();
 		Map<String, Text> shownByLower = new HashMap<>();
 		int total = 0;
@@ -151,15 +151,21 @@ public final class StaffTracker {
 			}
 
 			if (isStaff) {
+				int weight = 99;
+				for (Token tok : toks) weight = Math.min(weight, rankWeight(tok.key));
+				for (Token tok : tokensIn(shown, null)) weight = Math.min(weight, rankWeight(tok.key));
 				shown = stripTier(shown);
-				out.add(shown);
+				ranked.add(new Object[] {weight, shown});
 				String lower = name.toLowerCase(Locale.ROOT);
 				nameByLower.put(lower, name);
 				shownByLower.put(lower, shown);
 			}
 		}
 
-		out.sort(Comparator.comparing(Text::getString, String.CASE_INSENSITIVE_ORDER));
+		ranked.sort(Comparator.<Object[]>comparingInt(o -> (Integer) o[0])
+			.thenComparing(o -> ((Text) o[1]).getString(), String.CASE_INSENSITIVE_ORDER));
+		List<Text> out = new ArrayList<>();
+		for (Object[] o : ranked) out.add((Text) o[1]);
 		staff = out;
 		tokens = tk;
 		tabCount = total;
@@ -254,6 +260,19 @@ public final class StaffTracker {
 			i = j;
 		}
 		return out;
+	}
+
+	/** Kucuk sayi = ustte. Owner > Admin > Sr.Mod > Mod > Sr.Helper > Helper > digerleri. */
+	static int rankWeight(String k) {
+		if (k.contains("owner") || k.contains("kurucu") || k.contains("founder")) return 0;
+		if (k.contains("admin") || k.contains("yonetici")) return 1;
+		if (k.contains("developer") || k.equals("dev")) return 2;
+		if (k.equals("srmod") || k.contains("srmoderator") || k.equals("jrmod")) return 3;
+		if (k.contains("moderator") || k.equals("mod")) return 4;
+		if (k.equals("srhelper")) return 5;
+		if (k.contains("helper") || k.contains("destek") || k.contains("support")) return 6;
+		if (k.contains("staff") || k.contains("yetkili") || k.contains("sorumlu")) return 7;
+		return 99;
 	}
 
 	/** PvP seviye etiketi mi? (LT1..LT5, HT1..HT5, RLT/RHT) */
