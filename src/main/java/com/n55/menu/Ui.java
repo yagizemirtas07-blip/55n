@@ -38,6 +38,7 @@ final class Ui {
 			case GORSEL -> 0xFFB47CFF;
 			case YETKILI -> 0xFFFFC857;
 			case YARDIMCI -> 0xFF4CE0A0;
+			case GOKYUZU -> 0xFF5CD6F0;
 		};
 	}
 
@@ -47,6 +48,7 @@ final class Ui {
 			case GORSEL -> 1;
 			case YETKILI -> 2;
 			case YARDIMCI -> 3;
+			case GOKYUZU -> 7;
 		};
 	}
 
@@ -101,6 +103,7 @@ final class Ui {
 		Theme.round(c, x - 1, y - 1, w + 2, h + 2, 0x44000000);
 		surface(c, x, y, w, h, fill, line);
 		c.fill(x + 1, y + 1, x + w - 1, y + 2, 0x10FFFFFF);
+		c.fillGradient(x + 1, y + 2, x + w - 1, y + Math.min(h / 2, 90), 0x0CFFFFFF, 0x00FFFFFF);
 	}
 
 	/** 8x8 ikonlar: 0 HUD, 1 gorsel, 2 yetkili, 3 yardimci, 4 favori, 5 son, 6 ayarlar. */
@@ -138,6 +141,16 @@ final class Ui {
 				Theme.outline(c, x, y, 8, 8, col);
 				c.fill(x + 4, y + 2, x + 5, y + 5, col);
 				c.fill(x + 4, y + 4, x + 6, y + 5, col);
+			}
+			case 7 -> {
+				// hilal + yildiz
+				c.fill(x + 2, y, x + 5, y + 1, col);
+				c.fill(x + 1, y + 1, x + 3, y + 2, col);
+				c.fill(x, y + 2, x + 2, y + 6, col);
+				c.fill(x + 1, y + 6, x + 3, y + 7, col);
+				c.fill(x + 2, y + 7, x + 6, y + 8, col);
+				c.fill(x + 6, y + 2, x + 7, y + 5, col);
+				c.fill(x + 5, y + 3, x + 8, y + 4, col);
 			}
 			default -> {
 				Theme.outline(c, x + 1, y + 1, 6, 6, col);

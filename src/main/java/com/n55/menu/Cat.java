@@ -5,7 +5,8 @@ enum Cat {
 	HUD("HUD"),
 	GORSEL("GÖRSEL"),
 	YETKILI("YETKİLİ"),
-	YARDIMCI("YARDIMCI");
+	YARDIMCI("YARDIMCI"),
+	GOKYUZU("GÖKYÜZÜ");
 
 	final String label;
 

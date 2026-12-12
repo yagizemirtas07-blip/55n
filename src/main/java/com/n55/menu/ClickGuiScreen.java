@@ -47,6 +47,8 @@ public class ClickGuiScreen extends Screen {
 	private Mod sel;
 	private int view;
 	private int dscroll;
+	private int sort;
+	private static final String[] SORTS = {"SIRA: VARSAYILAN", "SIRA: A-Z", "SIRA: AÇIKLAR ÖNCE"};
 	private int dmax;
 	private final java.util.Map<Mod, float[]> anim = new java.util.HashMap<>();
 	private long lastAnim;
@@ -329,6 +331,15 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
+	private List<Mod> visibleList() {
+		List<Mod> base = currentList();
+		if (sort == 0) return base;
+		List<Mod> l = new ArrayList<>(base);
+		if (sort == 1) l.sort((p, q) -> p.name.compareToIgnoreCase(q.name));
+		else l.sort((p, q) -> Boolean.compare(q.enabled(), p.enabled()));
+		return l;
+	}
+
 	private String currentTitle() {
 		if (!query.isEmpty()) return "ARAMA";
 		return view == 0 ? up(cat.label) : VIEWS[view - 1];
@@ -421,7 +432,7 @@ public class ClickGuiScreen extends Screen {
 		int vy = wy + TOP + 36;
 		int vh2 = wh - TOP - 40 - BOT;
 
-		List<Mod> list = currentList();
+		List<Mod> list = visibleList();
 		if (sel == null && !list.isEmpty()) sel = list.get(0);
 		long nowA = System.currentTimeMillis();
 		float dtA = Math.min(0.05f, lastAnim == 0 ? 0.016f : (nowA - lastAnim) / 1000f);
@@ -437,7 +448,28 @@ public class ClickGuiScreen extends Screen {
 		// baslik
 		Ui.text(ctx, textRenderer, Text.literal(currentTitle()).styled(st -> st.withBold(true)), cx, wy + TOP + 12, Ui.TEXT, 1.15f);
 		String cnt = list.size() + " MODÜL";
-		Ui.badge(ctx, textRenderer, cx + cw, wy + TOP + 11, cnt, Ui.MUTED);
+		int bwid = Ui.badge(ctx, textRenderer, cx + cw, wy + TOP + 11, cnt, Ui.MUTED);
+		String sl = SORTS[sort];
+		int sw2 = textRenderer.getWidth(sl) + 14;
+		int sx2 = cx + cw - bwid - 6 - sw2;
+		boolean sh = live && in(sx2, wy + TOP + 9, sw2, 16, mx, my);
+		Ui.button(ctx, textRenderer, sx2, wy + TOP + 9, sw2, 16, sl, sh, sort != 0);
+		hit(sx2, wy + TOP + 9, sw2, 16, b -> {
+			if (b == 0) sort = (sort + 1) % SORTS.length;
+		});
+		if (view == 3 && query.isEmpty() && !list.isEmpty()) {
+			String kl = "HEPSİNİ KAPAT";
+			int kw = textRenderer.getWidth(kl) + 14;
+			int kx = sx2 - 6 - kw;
+			boolean kh = live && in(kx, wy + TOP + 9, kw, 16, mx, my);
+			Ui.button(ctx, textRenderer, kx, wy + TOP + 9, kw, 16, kl, kh, false);
+			final List<Mod> snap = new ArrayList<>(list);
+			hit(kx, wy + TOP + 9, kw, 16, b -> {
+				if (b != 0) return;
+				for (Mod mm : snap) mm.setEnabled(false);
+				Notify.push(Text.literal(snap.size() + " modül kapatıldı"));
+			});
+		}
 
 		int total = Math.max(0, list.size() * (CARD_H + GAP) - GAP);
 		maxScroll = Math.max(0, total - vh2);
@@ -682,6 +714,41 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	// ---------------- girdi ----------------
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+		if (!introRunning() && closeT == 0L && tab == 0) {
+			int k = input.key();
+			boolean typing = search != null && search.isFocused();
+			List<Mod> list = visibleList();
+			if (!list.isEmpty() && (k == 265 || k == 264)) {
+				int i = sel == null ? -1 : list.indexOf(sel);
+				i = k == 264 ? Math.min(list.size() - 1, i + 1) : Math.max(0, i - 1);
+				sel = list.get(i);
+				dscroll = 0;
+				int vh2 = wh - TOP - 40 - BOT;
+				int top = i * (CARD_H + GAP);
+				if (top < scroll) scroll = top;
+				else if (top + CARD_H > scroll + vh2) scroll = top + CARD_H - vh2;
+				return true;
+			}
+			if (!typing && sel != null && (k == 257 || k == 335 || k == 32)) {
+				Modules.toggle(sel);
+				return true;
+			}
+			if (!typing && (k == 263 || k == 262)) {
+				Cat[] cs = Cat.values();
+				int idx = view == 0 ? cat.ordinal() : (k == 262 ? -1 : 0);
+				idx = Math.floorMod(idx + (k == 262 ? 1 : -1), cs.length);
+				cat = cs[idx];
+				view = 0;
+				scroll = 0;
+				sel = null;
+				return true;
+			}
+		}
+		return super.keyPressed(input);
+	}
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {

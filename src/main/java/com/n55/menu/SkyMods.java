@@ -232,7 +232,7 @@ final class SkyMods {
 		final int kind;
 
 		SkyMod(int kind, String name, String desc, int defColor) {
-			super(IDS[kind], name, Cat.GORSEL, desc + " (Yalnızca görsel, yerel.)", false);
+			super(IDS[kind], name, Cat.GOKYUZU, desc + " (Yalnızca görsel, yerel.)", false);
 			this.kind = kind;
 			addChoice("color", "Renk", COLORS, defColor);
 			addNum("size", "Boyut", 20, 200, 10, 100, 0, "%");
