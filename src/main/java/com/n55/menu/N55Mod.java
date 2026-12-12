@@ -49,7 +49,9 @@ public class N55Mod implements ClientModInitializer {
 			}
 			while (openKey.wasPressed()) {
 				if (client.currentScreen == null) {
-					client.setScreen(new ClickGuiScreen(true));
+					if (!N55Config.I.setupDone) client.setScreen(new SetupScreen());
+					else if (N55Config.I.defaultGui == 1) client.setScreen(new PanelScreen());
+					else client.setScreen(new ClickGuiScreen(true));
 				}
 			}
 			Modules.tick(client);

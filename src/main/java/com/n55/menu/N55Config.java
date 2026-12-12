@@ -40,6 +40,9 @@ public final class N55Config {
 	public float uiAlpha = 95f;
 	public float animSpeed = 1f;
 	/** Menu olcegi (yazi okunabilirligi) ve panel sutun genisligi. */
+	public boolean setupDone;
+	/** 0 = Klasik, 1 = Panel */
+	public int defaultGui;
 	public float uiScale = 1.25f;
 	public float colW = 150f;
 	/** Kayitli temalar: "ad\tana\tikincil" */

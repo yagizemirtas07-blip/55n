@@ -87,6 +87,9 @@ final class Settings {
 		l.add(new Opt.Num("Panel opaklığı", 40, 100, 5, 0, "%", () -> N55Config.I.uiAlpha, v -> N55Config.I.uiAlpha = v));
 		l.add(new Opt.Num("Menü ölçeği", 0.8f, 2f, 0.05f, 2, "x", () -> N55Config.I.uiScale, v -> N55Config.I.uiScale = v));
 		l.add(new Opt.Num("Sütun genişliği", 120, 200, 2, 0, " px", () -> N55Config.I.colW, v -> N55Config.I.colW = v));
+		l.add(new Opt.Action("Hızlı ayarlar", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new QuickScreen())));
+		l.add(new Opt.Action("Yardım merkezi", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new HelpScreen())));
+		l.add(new Opt.Action("Kurulumu tekrar aç", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new SetupScreen())));
 		l.add(new Opt.Action("Tema ve profil stüdyosu", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new StudioScreen())));
 		l.add(new Opt.Num("Klasik genişlik", 70, 100, 5, 0, "%", () -> N55Config.I.winW, v -> N55Config.I.winW = v));
 		l.add(new Opt.Num("Klasik yükseklik", 70, 100, 5, 0, "%", () -> N55Config.I.winH, v -> N55Config.I.winH = v));
