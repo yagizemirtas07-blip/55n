@@ -6,7 +6,7 @@ import net.minecraft.text.Text;
 
 /** 55N tema renkleri ve cizim yardimcilari. Renk presetlerini PRESETS icinde degistirebilirsin. */
 public final class Theme {
-	public static final String[] NAMES = {"TENGO × ATSQ", "Nebula", "Cyan", "Kırmızı", "Yeşil", "Özel"};
+	public static final String[] NAMES = {"55N", "Nebula", "Cyan", "Kırmızı", "Yeşil", "Özel"};
 
 	/** {ana renk, acik renk, koyu renk, ikincil renk (nebula icin)} */
 	private static final int[][] PRESETS = {
@@ -133,7 +133,7 @@ public final class Theme {
 
 	public static Text brand() {
 		int rgb = accentLight() & 0xFFFFFF;
-		String t = N55Config.I.brand == 0 ? "T\u00d7A" : "55N";
+		String t = "55N";
 		return Text.literal(t).styled(s -> s.withColor(rgb).withBold(true));
 	}
 

@@ -62,7 +62,7 @@ public class PanelScreen extends Screen {
 	private final long t0 = System.currentTimeMillis();
 
 	public PanelScreen() {
-		super(Text.literal("TENGO x ATSQ"));
+		super(Text.literal("55N"));
 	}
 
 	private float scale() {

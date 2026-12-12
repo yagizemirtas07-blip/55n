@@ -46,10 +46,6 @@ final class Settings {
 			}));
 		l.add(new Opt.Num("Bildirim süresi", 1, 8, 0.5f, 1, " sn", () -> N55Config.I.notifyTime, v -> N55Config.I.notifyTime = v));
 
-		l.add(new Opt.Choice("Marka", new String[] {"TENGO×ATSQ", "55N"}, () -> N55Config.I.brand, v -> {
-			N55Config.I.brand = v;
-			N55Config.save();
-		}));
 		l.add(new Opt.Bool("Animasyonlar", () -> N55Config.I.animations, v -> {
 			N55Config.I.animations = v;
 			N55Config.save();

@@ -141,7 +141,7 @@ final class Fx {
 		Theme.disc(c, (int) cx, (int) cy, (int) (gr * 0.7f), Theme.alpha(Theme.accent(), (int) (22 * alpha * pulse)));
 		Theme.disc(c, (int) cx, (int) cy, (int) (gr * 0.4f), Theme.alpha(Theme.accentLight(), (int) (26 * alpha * pulse)));
 
-		boolean tengo = N55Config.I.brand == 0;
+		boolean tengo = false;
 		String[] names = tengo ? new String[] {"TENGO", "\u00d7 ATSQ"} : new String[] {"55N"};
 		float norm = tengo ? 0.62f : 1f;
 		scale *= norm;

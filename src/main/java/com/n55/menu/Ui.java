@@ -72,9 +72,8 @@ final class Ui {
 
 	/** Marka yazisi: TENGO beyaz, x ikincil renk, ATSQ vurgu rengi. */
 	static MutableText brandText() {
-		return Text.literal("TENGO").styled(s -> s.withBold(true).withColor(0xE9ECF3))
-			.append(Text.literal(" \u00d7 ").styled(s -> s.withColor(Theme.secondary() & 0xFFFFFF)))
-			.append(Text.literal("ATSQ").styled(s -> s.withBold(true).withColor(Theme.accentLight() & 0xFFFFFF)));
+		return Text.literal("55").styled(s -> s.withBold(true).withColor(0xE9ECF3))
+			.append(Text.literal("N").styled(s -> s.withBold(true).withColor(Theme.secondary() & 0xFFFFFF)));
 	}
 
 	/** Bolum basligi: kucuk, soluk, altinda ince cizgi. */
