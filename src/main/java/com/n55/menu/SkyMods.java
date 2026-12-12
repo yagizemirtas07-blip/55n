@@ -261,21 +261,24 @@ final class SkyMods {
 	// ---------------------------------------------------------------- cizimler
 
 	private static void stars(DrawContext c, int w, int h, float t, int col, float al, float den, float size) {
-		int n = (int) (120 * den);
+		int n = (int) (220 * den);
+		int[] tints = {0xFFFFFFFF, 0xFFFFE9C4, 0xFFC4D8FF};
 		for (int i = 0; i < n; i++) {
 			float layer = 0.4f + hash(i * 7 + 1) * 0.6f; // derinlik: 0.4 uzak, 1 yakin
 			float x = (hash(i * 3) * w + t * 6f * layer) % w;
-			float y = hash(i * 5 + 2) * h * 0.8f;
+			float y = hash(i * 5 + 2) * h * 0.85f;
 			float tw = 0.55f + 0.45f * (float) Math.sin(t * (1.5f + hash(i + 9) * 2f) + i);
 			int s = Math.max(1, Math.round(size * (layer > 0.85f ? 2f : 1f)));
 			int px = (int) x;
 			int py = (int) y;
-			fill(c, px, py, px + s, py + s, a(layer > 0.9f ? 0xFFFFFFFF : col, al * tw * layer));
+			int tint = layer > 0.7f ? tints[i % 3] : col;
+			fill(c, px, py, px + s, py + s, a(tint, al * tw * layer));
+			if (layer > 0.93f) glow(c, px, py, 7, 7, a(tint, al * tw * 0.35f));
 		}
 	}
 
 	private static void aurora(DrawContext c, int w, int h, float t, int col, float al, float den, float size) {
-		int step = 8;
+		int step = 5;
 		int layers = Math.max(1, Math.min(3, Math.round(den * 2f)));
 		for (int l = 0; l < layers; l++) {
 			int shade = l == 0 ? col : Theme.lerp(col, 0xFF7B3DFF, 0.4f * l);
@@ -283,13 +286,13 @@ final class SkyMods {
 				float wave = (float) (Math.sin(x * 0.012 + t * 0.6 + l * 1.7) + 0.6 * Math.sin(x * 0.03 - t * 0.9 + l));
 				float top = h * (0.10f + 0.06f * l) + wave * 14f * size;
 				float len = (h * 0.22f + 18f * (float) Math.sin(x * 0.02 + t * 0.4 + l)) * size;
-				int segs = 5;
+				int segs = 7;
 				for (int sgm = 0; sgm < segs; sgm++) {
 					float f = sgm / (float) segs;
 					float fade = (1f - f) * (1f - f);
 					int y0 = (int) (top + len * f);
 					int y1 = (int) (top + len * (f + 1f / segs)) + 1;
-					fill(c, x, y0, x + step, y1, a(shade, al * 0.5f * fade * (0.6f + 0.4f * (float) Math.sin(x * 0.05 + t))));
+					fill(c, x, y0, x + step, y1, a(Theme.lerp(shade, 0xFFB47CFF, f * 0.7f), al * 0.55f * fade * (0.5f + 0.5f * (float) Math.sin(x * 0.11 + t * 0.7 + l))));
 				}
 			}
 		}
@@ -380,7 +383,8 @@ final class SkyMods {
 			float sy = hash(i * 9) * h * 0.2f;
 			float x = sx - p * w * 0.45f;
 			float y = sy + p * h * 0.4f;
-			int tail = Math.round(14 * size);
+			int tail = Math.round(22 * size);
+			glow(c, (int) x, (int) y, 9, 9, a(col, al * (1f - p * 0.5f) * 0.6f));
 			for (int k = 0; k < tail; k++) {
 				float f = 1f - k / (float) tail;
 				fill(c, (int) (x + k * 3f), (int) (y - k * 1.8f), (int) (x + k * 3f) + 2, (int) (y - k * 1.8f) + 2,

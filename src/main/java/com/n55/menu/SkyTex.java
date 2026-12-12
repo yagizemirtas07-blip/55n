@@ -166,13 +166,15 @@ final class SkyTex {
 				float th = (float) Math.atan2(dy * 1.8f, dx);
 				float spiral = (float) Math.cos(2 * (th - 3.4f * Math.log(r + 0.05f)));
 				float arms = smooth(0.15f, 1f, spiral) * (float) Math.exp(-r * 2.1f);
-				float n = fbm(x / (float) GS, y / (float) GS, 6, 3);
+				float n = fbm(x / (float) GS, y / (float) GS, 8, 3) * 1.6f;
+				float dust = smooth(0.55f, 0.75f, fbm(x / (float) GS, y / (float) GS, 14, 9));
+				arms *= 1f - 0.45f * dust;
 				float core = (float) Math.exp(-r * r * 22f);
 				float disk = (float) Math.exp(-r * 3.0f) * 0.25f;
 				float dens = (arms * (0.5f + n) + disk + core * 1.4f) * smooth(1.0f, 0.55f, r);
 				int col = mix(0x7FA8FF, 0xFFE2B0, Math.min(1f, core * 1.5f + (1 - r) * 0.3f));
 				col = mix(col, 0xFFFFFF, Math.min(1f, core));
-				if (h(x, y, 5) > 0.996f && r < 0.9f) {
+				if (h(x, y, 5) > 0.992f - arms * 0.02f && r < 0.9f) {
 					col = 0xFFFFFF;
 					dens = Math.max(dens, 0.8f);
 				}

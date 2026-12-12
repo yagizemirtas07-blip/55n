@@ -719,6 +719,8 @@ final class Modules {
 			super("stafflist", "Yetkili Listesi", Cat.YETKILI, "Tab'da görünen yetkilileri otomatik bulup listeler.",
 				true, 5000, 6, false);
 			addBool("rcolor", "Rütbe renkleri", true);
+			addBool("compact", "Kompakt görünüm", true);
+			addNum("opacity", "Arka plan saydamlığı", 10, 100, 5, 70, 0, "%");
 			opts.add(new Opt.Bool("Rütbeden otomatik bul", () -> N55Config.I.autoKeywords, v -> {
 				N55Config.I.autoKeywords = v;
 				N55Config.save();
@@ -755,6 +757,12 @@ final class Modules {
 		int[] size(MinecraftClient mc) {
 			var tr = mc.textRenderer;
 			List<Text> list = StaffTracker.get();
+			if (flag("compact")) {
+				int cw = tr.getWidth("YETKİLİ") + tr.getWidth(String.valueOf(list.size())) + 24;
+				for (Text t : list) cw = Math.max(cw, tr.getWidth(t) + 16);
+				if (list.isEmpty()) cw = Math.max(cw, tr.getWidth("Aktif yetkili yok") + 12);
+				return new int[] {cw, 13 + Math.max(1, list.size()) * 9 + 3};
+			}
 			int w = 4 + tr.getWidth(Theme.brand()) + 4 + tr.getWidth(title(list.size())) + 12;
 			if (list.isEmpty()) {
 				w = Math.max(w, tr.getWidth("Aktif yetkili yok") + 14);
@@ -769,6 +777,27 @@ final class Modules {
 		void paint(DrawContext ctx, MinecraftClient mc, int w, int h) {
 			var tr = mc.textRenderer;
 			List<Text> list = StaffTracker.get();
+			if (flag("compact")) {
+				Theme.round(ctx, 0, 0, w, h, ((int) (255 * num("opacity") / 100f) << 24) | 0x0B0D12);
+				Theme.roundOutline(ctx, 0, 0, w, h, Ui.LINE);
+				ctx.fill(1, 0, w - 1, 1, Theme.accent());
+				ctx.drawText(tr, Text.literal("YETKİLİ").styled(st -> st.withBold(true)), 5, 3, Ui.TEXT, false);
+				String cnt = String.valueOf(list.size());
+				ctx.drawText(tr, cnt, w - 5 - tr.getWidth(cnt), 3, list.isEmpty() ? Ui.DIM : Theme.secondary(), false);
+				int yy = 13;
+				if (list.isEmpty()) {
+					ctx.drawText(tr, "Aktif yetkili yok", 5, yy, Ui.DIM, false);
+					return;
+				}
+				List<Integer> wts = StaffTracker.weights();
+				for (int i = 0; i < list.size(); i++) {
+					int c = flag("rcolor") && i < wts.size() ? StaffTracker.rankColor(wts.get(i)) : Theme.GREEN;
+					ctx.fill(4, yy + 1, 5, yy + 8, c);
+					ctx.drawText(tr, list.get(i), 9, yy, Theme.WHITE, false);
+					yy += 9;
+				}
+				return;
+			}
 			Theme.panel(ctx, tr, w, h, title(list.size()));
 			int y = Theme.HEADER + 4;
 			if (list.isEmpty()) {

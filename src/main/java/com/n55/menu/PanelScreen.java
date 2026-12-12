@@ -454,6 +454,7 @@ public class PanelScreen extends Screen {
 		bx0 = topButton(ctx, bx0, "TEMA", mx, my, false, b -> client.setScreen(new StudioScreen()));
 		bx0 = topButton(ctx, bx0, "HIZLI", mx, my, false, b -> client.setScreen(new QuickScreen()));
 		bx0 = topButton(ctx, bx0, "YARDIM", mx, my, false, b -> client.setScreen(new HelpScreen()));
+		bx0 = topButton(ctx, bx0, "PERF", mx, my, false, b -> client.setScreen(new PerfScreen()));
 		int rightX = vw - 8;
 		int cw = textRenderer.getWidth("X") + 16;
 		rightX -= cw;
