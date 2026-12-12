@@ -41,8 +41,8 @@ final class Notify {
 			int x = right ? (int) (sw - (w + 6) * in + out * (w + 10))
 				: (int) (6 - (w + 6) * (1f - in) - out * (w + 10));
 			int y = bottom ? sh - 52 - i * 20 : 8 + i * 20;
-			Theme.round(ctx, x, y, w, 16, 0xE00A0612);
-			Theme.roundOutline(ctx, x, y, w, 16, Theme.alpha(Theme.accent(), 0xA0));
+			Theme.round(ctx, x, y, w, 16, Ui.SURFACE);
+			Theme.roundOutline(ctx, x, y, w, 16, Ui.LINE);
 			ctx.fill(x, y + 3, x + 2, y + 13, Theme.accent());
 			ctx.drawText(mc.textRenderer, n.text(), x + 9, y + 4, Theme.WHITE, false);
 		}

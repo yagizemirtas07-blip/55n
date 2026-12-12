@@ -92,7 +92,7 @@ abstract class Opt {
 			String val = String.format(Locale.ROOT, "%." + decimals + "f", v) + suffix;
 			c.drawText(tr, val, x + w - tr.getWidth(val), y + 1, Theme.accentLight(), false);
 			int bw = (int) (w * t);
-			Theme.round(c, x, y + 13, w, 5, 0xFF1A1424);
+			Theme.round(c, x, y + 13, w, 5, 0xFF1D222D);
 			if (bw > 1) Theme.round(c, x, y + 13, bw, 5, Theme.accent());
 			Theme.rect(c, Math.max(x, Math.min(x + w - 3, x + bw - 1)), y + 11, 3, 9, Theme.accentLight());
 		}
@@ -171,7 +171,7 @@ abstract class Opt {
 
 		@Override
 		void draw(DrawContext c, TextRenderer tr, int x, int y, int w, boolean hover) {
-			Theme.round(c, x, y + 2, w, 15, hover ? Theme.alpha(Theme.accent(), 0x90) : 0xFF1A1424);
+			Theme.round(c, x, y + 2, w, 15, hover ? Theme.alpha(Theme.accent(), 0x90) : 0xFF1D222D);
 			Theme.roundOutline(c, x, y + 2, w, 15, Theme.alpha(Theme.accent(), 0x90));
 			c.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + 6, Theme.WHITE, false);
 		}

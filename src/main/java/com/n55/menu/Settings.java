@@ -50,6 +50,10 @@ final class Settings {
 			N55Config.I.brand = v;
 			N55Config.save();
 		}));
+		l.add(new Opt.Bool("Animasyonlar", () -> N55Config.I.animations, v -> {
+			N55Config.I.animations = v;
+			N55Config.save();
+		}));
 		l.add(new Opt.Num("Animasyon hızı", 0.5f, 2f, 0.1f, 1, "x", () -> N55Config.I.animSpeed, v -> N55Config.I.animSpeed = v));
 		l.add(new Opt.Choice("Tema", Theme.NAMES, () -> N55Config.I.themeIndex, v -> {
 			N55Config.I.themeIndex = v;

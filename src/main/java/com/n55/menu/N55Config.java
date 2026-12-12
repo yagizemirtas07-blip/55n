@@ -39,6 +39,8 @@ public final class N55Config {
 	// Menu gorunumu
 	public float uiAlpha = 95f;
 	public float animSpeed = 1f;
+	public boolean animations = true;
+	public List<String> collapsed = new ArrayList<>();
 	public float notifyTime = 3.5f;
 	/** 0 sag alt, 1 sag ust, 2 sol alt, 3 sol ust */
 	public int notifyPos = 0;
@@ -94,6 +96,8 @@ public final class N55Config {
 				if (loaded.picks == null) loaded.picks = new HashMap<>();
 				if (loaded.pos == null) loaded.pos = new HashMap<>();
 				if (loaded.panelPos == null) loaded.panelPos = new HashMap<>();
+			if (loaded.collapsed == null) loaded.collapsed = new ArrayList<>();
+				if (loaded.collapsed == null) loaded.collapsed = new ArrayList<>();
 			if (loaded.favorites == null) loaded.favorites = new ArrayList<>();
 			if (loaded.recent == null) loaded.recent = new ArrayList<>();
 			if (loaded.savedThemes == null || loaded.savedThemes.length < 6) loaded.savedThemes = new int[6];

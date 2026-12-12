@@ -90,7 +90,7 @@ public class KeybindScreen extends Screen {
 
 		// arama
 		int sx = px + pw - 150;
-		Theme.round(ctx, sx - 24, py + 5, 126, 16, 0xAA0A0612);
+		Theme.round(ctx, sx - 24, py + 5, 126, 16, 0xFF0F1218);
 		Theme.roundOutline(ctx, sx - 24, py + 5, 126, 16, 0x40FFFFFF);
 		search.setX(sx - 18);
 		search.setY(py + 9);
@@ -148,11 +148,11 @@ public class KeybindScreen extends Screen {
 				boolean hov = my >= vy && my < vy + vh && in(px + 8, y, pw - 16, ROW - 1, mx, my);
 				Theme.round(ctx, px + 8, y, pw - 16, ROW - 1, hov ? 0x44FFFFFF : 0x22FFFFFF);
 				ctx.drawText(textRenderer, e.name(), px + 14, y + 4, Theme.WHITE, false);
-				ctx.drawText(textRenderer, e.cat(), px + 14 + 130, y + 4, 0xFF7A7590, false);
+				ctx.drawText(textRenderer, e.cat(), px + 14 + 130, y + 4, 0xFF8B93A6, false);
 
 				boolean lis = listening == e;
 				int bx = px + pw - 118;
-				Theme.round(ctx, bx, y + 1, 84, ROW - 3, lis ? Theme.alpha(accent, 0x90) : 0xFF1A1228);
+				Theme.round(ctx, bx, y + 1, 84, ROW - 3, lis ? Theme.alpha(accent, 0x90) : 0xFF161A22);
 				Theme.roundOutline(ctx, bx, y + 1, 84, ROW - 3, dup ? 0xFFFF5555 : Theme.alpha(accent, 0x80));
 				String kn = lis ? "Bir tuşa bas..." : textRenderer.trimToWidth(keyName(e.kb()), 76);
 				ctx.drawText(textRenderer, kn, bx + (84 - textRenderer.getWidth(kn)) / 2, y + 4,

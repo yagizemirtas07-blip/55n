@@ -100,6 +100,14 @@ final class Modules {
 		return out;
 	}
 
+	static void toggleFav(Mod m) {
+		var f = N55Config.I.favorites;
+		boolean added = !f.remove(m.id);
+		if (added) f.add(m.id);
+		N55Config.save();
+		Notify.push(Text.literal(m.name + (added ? " favorilere eklendi" : " favorilerden çıkarıldı")));
+	}
+
 	/** Modulu acar/kapatir ve bildirim gosterir. */
 	static void toggle(Mod m) {
 		boolean v = !m.enabled();

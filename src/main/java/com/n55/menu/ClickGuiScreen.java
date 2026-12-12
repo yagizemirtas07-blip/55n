@@ -25,6 +25,10 @@ public class ClickGuiScreen extends Screen {
 	private record Hit(int x, int y, int w, int h, IntConsumer click, Opt opt) {
 	}
 
+	private static final int BOT = 16;
+	private long closeT;
+	private final java.util.Map<Mod, String> keyHints = new java.util.HashMap<>();
+	private long lastKeyRefresh;
 	private long clickT;
 	private float effClick;
 	private float a0;
@@ -88,6 +92,15 @@ public class ClickGuiScreen extends Screen {
 		return Math.min(effClick + (now - clickT) * speed(), INTRO_END + 100f);
 	}
 
+	@Override
+	public void close() {
+		if (!N55Config.I.animations || introRunning()) {
+			client.setScreen(null);
+			return;
+		}
+		if (closeT == 0L) closeT = System.currentTimeMillis();
+	}
+
 	private boolean introRunning() {
 		return intro && (clickT == 0L || eff(System.currentTimeMillis()) < INTRO_END);
 	}
@@ -131,6 +144,22 @@ public class ClickGuiScreen extends Screen {
 
 		// pencere: logo ucarken yumusakca buyuyerek acilir
 		float slide = Fx.smooth((e - (HOLD + 50f)) / 900f);
+		if (closeT != 0L) {
+			float cl = Fx.smooth((now - closeT) * sp / 200f);
+			if (cl >= 1f) {
+				client.setScreen(null);
+				return;
+			}
+			slide = Math.min(slide, 1f - cl);
+			live = false;
+		}
+		if (now - lastKeyRefresh > 500L) {
+			lastKeyRefresh = now;
+			for (var en : N55Mod.MOD_KEYS.entrySet()) {
+				var kb = en.getValue();
+				keyHints.put(en.getKey(), kb.isUnbound() ? "" : textRenderer.trimToWidth(kb.getBoundKeyLocalizedText().getString(), 30));
+			}
+		}
 		if (slide > 0f) {
 			float sc = Fx.lerp(0.86f, 1f, Fx.easeOutQuint(slide));
 			var m = ctx.getMatrices();
@@ -178,15 +207,9 @@ public class ClickGuiScreen extends Screen {
 	private void drawWindow(DrawContext ctx, int mx, int my) {
 		int accent = Theme.accent();
 
-		Theme.round(ctx, wx - 1, wy - 1, ww + 2, wh + 2, 0x66000000);
-		Theme.round(ctx, wx, wy, ww, wh, 0xE60F0A1A);
-		for (int gx = wx + 24; gx < wx + ww; gx += 24) ctx.fill(gx, wy + TOP, gx + 1, wy + wh - 1, 0x0AFFFFFF);
-		for (int gy = wy + TOP + 24; gy < wy + wh; gy += 24) ctx.fill(wx + 1, gy, wx + ww - 1, gy + 1, 0x0AFFFFFF);
-		Theme.roundOutline(ctx, wx, wy, ww, wh, Theme.alpha(accent, 0xA0));
-
-		// ust cubuk
-		Theme.round(ctx, wx + 1, wy + 1, ww - 2, TOP - 1, 0xF00B0714);
-		ctx.fill(wx + 1, wy + TOP, wx + ww - 1, wy + TOP + 1, Theme.alpha(accent, 0x70));
+		Ui.window(ctx, wx, wy, ww, wh, Ui.SURFACE, Ui.LINE);
+		Theme.round(ctx, wx + 1, wy + 1, ww - 2, TOP - 1, 0xFF0E1015);
+		ctx.fill(wx + 1, wy + TOP, wx + ww - 1, wy + TOP + 1, Ui.LINE);
 
 		int tx = wx + 64;
 		for (int i = 0; i < TABS.length; i++) {
@@ -196,12 +219,9 @@ public class ClickGuiScreen extends Screen {
 			int ty = wy + 7;
 			boolean sel = tab == i;
 			boolean hov = live && in(tx, ty, tw, 18, mx, my);
-			Theme.round(ctx, tx, ty, tw, 18, sel ? Theme.alpha(accent, 0x40) : (hov ? 0x33FFFFFF : 0x22FFFFFF));
-			if (sel) {
-				Theme.roundOutline(ctx, tx, ty, tw, 18, accent);
-				ctx.fill(tx + 4, ty + 21, tx + tw - 4, ty + 22, accent);
-			}
-			ctx.drawText(textRenderer, label, tx + 8, ty + 5, sel ? Theme.WHITE : Theme.GRAY, false);
+			if (sel) ctx.fill(tx + 2, wy + TOP - 2, tx + tw - 2, wy + TOP, accent);
+			else if (hov) Theme.round(ctx, tx, ty, tw, 18, 0x14FFFFFF);
+			ctx.drawText(textRenderer, label, tx + 8, ty + 5, sel || hov ? Ui.TEXT : Ui.MUTED, false);
 			hit(tx, ty, tw, 18, b -> {
 				if (b != 0) return;
 				if (idx == 3) {
@@ -219,7 +239,7 @@ public class ClickGuiScreen extends Screen {
 
 		// tema acilir menusu + kapat
 		int dx = wx + ww - 128;
-		Theme.round(ctx, dx, wy + 7, 92, 18, 0xFF18102A);
+		Theme.round(ctx, dx, wy + 7, 92, 18, 0xFF161A22);
 		Theme.roundOutline(ctx, dx, wy + 7, 92, 18, Theme.alpha(accent, 0x80));
 		String tn = textRenderer.trimToWidth("TEMA: " + up(Theme.NAMES[Theme.index()]), 76);
 		ctx.drawText(textRenderer, tn, dx + 6, wy + 12, Theme.WHITE, false);
@@ -236,6 +256,10 @@ public class ClickGuiScreen extends Screen {
 			drawGlobal(ctx, mx, my);
 		}
 
+		int act = 0;
+		for (Mod md : Modules.ALL) if (md.enabled()) act++;
+		Ui.statusBar(ctx, textRenderer, wx + 1, wy + wh - BOT - 1, ww - 2, BOT, act);
+
 		if (openMod != null) drawDrawer(ctx, mx, my);
 
 		if (themeOpen) {
@@ -243,7 +267,7 @@ public class ClickGuiScreen extends Screen {
 				final int idx = i;
 				int iy = wy + 27 + i * 16;
 				boolean hov = live && in(dx, iy, 92, 16, mx, my);
-				Theme.round(ctx, dx, iy, 92, 16, hov ? 0xFF2A1C48 : 0xFF18102A);
+				Theme.round(ctx, dx, iy, 92, 16, hov ? 0xFF222836 : 0xFF161A22);
 				Theme.rect(ctx, dx + 5, iy + 4, 8, 8, Theme.presetColor(i));
 				ctx.drawText(textRenderer, up(Theme.NAMES[i]), dx + 17, iy + 4, Theme.WHITE, false);
 				hit(dx, iy, 92, 16, b -> {
@@ -259,35 +283,36 @@ public class ClickGuiScreen extends Screen {
 		int accent = Theme.accent();
 		int x = wx + 8;
 		int y = wy + TOP + 10;
+		int w = SIDE - 12;
 		for (Cat c : Cat.values()) {
 			final Cat cc = c;
 			boolean sel = cat == c && query.isEmpty();
-			boolean hov = live && in(x, y, SIDE - 12, 24, mx, my);
-			Theme.round(ctx, x, y, SIDE - 12, 24, sel ? Theme.alpha(accent, 0x38) : (hov ? 0x44FFFFFF : 0x66141020));
-			Theme.roundOutline(ctx, x, y, SIDE - 12, 24, sel ? Theme.alpha(accent, 0xB0) : 0x30FFFFFF);
-			if (sel) ctx.fill(x, y + 4, x + 2, y + 20, accent);
-			ctx.drawText(textRenderer, Text.literal(c.label).styled(s -> s.withBold(true)), x + 9, y + 8,
-				sel ? Theme.WHITE : Theme.GRAY, false);
+			boolean hov = live && in(x, y, w, 22, mx, my);
+			int col = Ui.catColor(c);
+			if (sel) {
+				Theme.round(ctx, x, y, w, 22, Ui.a(col, 0x20));
+				ctx.fill(x, y + 3, x + 2, y + 19, col);
+			} else if (hov) {
+				Theme.round(ctx, x, y, w, 22, Ui.CARD_HI);
+			}
+			Ui.icon(ctx, Ui.catIcon(c), x + 8, y + 7, sel ? col : (hov ? Ui.TEXT : Ui.MUTED));
+			ctx.drawText(textRenderer, c.label, x + 21, y + 7, sel || hov ? Ui.TEXT : Ui.MUTED, false);
 			int onCount = 0;
 			for (Mod mm : Modules.byCat(c)) if (mm.enabled()) onCount++;
 			String n = onCount + "/" + Modules.byCat(c).size();
-			ctx.drawText(textRenderer, n, x + SIDE - 12 - 8 - textRenderer.getWidth(n), y + 8, Theme.GRAY, false);
-			hit(x, y, SIDE - 12, 24, b -> {
+			ctx.drawText(textRenderer, n, x + w - 5 - textRenderer.getWidth(n), y + 7, Ui.DIM, false);
+			hit(x, y, w, 22, b -> {
 				cat = cc;
 				scroll = 0;
 				search.setText("");
 			});
-			y += 30;
+			y += 26;
 		}
 
-		// adil oyun kilidi
-		int ly = wy + wh - 34;
-		Theme.round(ctx, x, ly, SIDE - 12, 24, 0x66141020);
-		Theme.roundOutline(ctx, x, ly, SIDE - 12, 24, 0x30FFFFFF);
-		ctx.drawText(textRenderer, Text.literal("ADİL OYUN").styled(s -> s.withBold(true)), x + 8, ly + 8, Theme.GRAY, false);
-		int kx = x + SIDE - 12 - 16;
-		Theme.outline(ctx, kx + 1, ly + 6, 6, 5, Theme.GRAY);
-		Theme.rect(ctx, kx, ly + 10, 8, 6, Theme.GRAY);
+		int ly = wy + wh - BOT - 30;
+		Ui.surface(ctx, x, ly, w, 22, Ui.CARD, Ui.LINE);
+		Ui.icon(ctx, 2, x + 8, ly + 7, 0xFF4CE0A0);
+		ctx.drawText(textRenderer, "ADİL OYUN", x + 21, ly + 7, Ui.MUTED, false);
 	}
 
 	private void drawModules(DrawContext ctx, int mx, int my) {
@@ -295,14 +320,14 @@ public class ClickGuiScreen extends Screen {
 		int cx = wx + SIDE + 10;
 		int cw = ww - SIDE - 20;
 		int vy = wy + TOP + 34;
-		int vh = wh - TOP - 42;
+		int vh = wh - TOP - 38 - BOT;
 
 		List<Mod> list = query.isEmpty() ? Modules.byCat(cat) : Modules.search(query);
 
 		// arama kutusu
 		int sw = Math.min(180, cw - 80);
 		int sy = wy + TOP + 8;
-		Theme.round(ctx, cx, sy, sw, 18, 0xAA0A0612);
+		Theme.round(ctx, cx, sy, sw, 18, 0xFF0F1218);
 		Theme.roundOutline(ctx, cx, sy, sw, 18, 0x40FFFFFF);
 		Theme.outline(ctx, cx + 5, sy + 5, 6, 6, Theme.GRAY);
 		ctx.fill(cx + 10, sy + 10, cx + 12, sy + 12, Theme.GRAY);
@@ -329,21 +354,29 @@ public class ClickGuiScreen extends Screen {
 			boolean on = m.enabled();
 			boolean inView = my >= vy && my < vy + vh;
 			boolean hov = live && inView && in(x, y, cardW, CARD_H, mx, my);
-			Theme.round(ctx, x, y, cardW, CARD_H, hov ? 0xCC20163A : 0xAA140E22);
-			Theme.roundOutline(ctx, x, y, cardW, CARD_H,
-				on ? Theme.alpha(accent, 0xB0) : (hov ? Theme.alpha(accent, 0x70) : 0x30FFFFFF));
-			if (on) ctx.fill(x, y + 4, x + 2, y + CARD_H - 4, accent);
+			Ui.surface(ctx, x, y, cardW, CARD_H, on ? Ui.a(accent, 0x1C) : (hov ? Ui.CARD_HI : Ui.CARD),
+				on ? Ui.a(accent, 0x90) : (hov ? Ui.a(accent, 0x50) : Ui.LINE));
+			if (on) ctx.fill(x, y + 3, x + 2, y + CARD_H - 3, accent);
 
-			ctx.drawText(textRenderer, Text.literal(up(m.name)).styled(s -> s.withBold(true)), x + 8, y + 5,
-				on ? Theme.accentLight() : Theme.WHITE, false);
-			ctx.drawText(textRenderer, textRenderer.trimToWidth(m.desc, cardW - 62), x + 8, y + 16, 0xFF7A7590, false);
+			final boolean onNow = on;
+			Text nameText = Text.literal(m.name).styled(s -> s.withBold(onNow));
+			ctx.drawText(textRenderer, nameText, x + 9, y + 5, Ui.TEXT, false);
+			int nx = x + 9 + textRenderer.getWidth(nameText) + 5;
+			if (N55Config.I.favorites.contains(m.id)) {
+				Ui.icon(ctx, 4, nx, y + 5, 0xFFFFD34D);
+				nx += 11;
+			}
+			String kh = keyHints.getOrDefault(m, "");
+			if (!kh.isEmpty() && nx + textRenderer.getWidth(kh) < x + cardW - 56) {
+				ctx.drawText(textRenderer, kh, nx, y + 5, Ui.DIM, false);
+			}
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(m.desc, cardW - 62), x + 9, y + 16, Ui.MUTED, false);
 
 			int bx = x + cardW - 52;
 			int by = y + (CARD_H - 14) / 2;
 			boolean bh = live && inView && in(bx, by, 14, 14, mx, my);
-			Theme.round(ctx, bx, by, 14, 14, bh ? 0xFF2A1C48 : 0xFF1A1228);
-			Theme.roundOutline(ctx, bx, by, 14, 14, 0x40FFFFFF);
-			for (int l = 0; l < 3; l++) ctx.fill(bx + 3, by + 4 + l * 3, bx + 11, by + 5 + l * 3, Theme.GRAY);
+			Ui.surface(ctx, bx, by, 14, 14, bh ? Ui.CARD_HI : Ui.INSET, Ui.LINE);
+			Ui.icon(ctx, 6, bx + 3, by + 3, bh ? Ui.TEXT : Ui.MUTED);
 			Theme.pill(ctx, x + cardW - 30, y + (CARD_H - 10) / 2, on);
 
 			// tiklama bolgeleri (gorunur alana kirpilmis)
@@ -353,6 +386,7 @@ public class ClickGuiScreen extends Screen {
 				hit(x, cy1, cardW, cy2 - cy1, b -> {
 					if (b == 0) Modules.toggle(m);
 					else if (b == 1 && !m.opts.isEmpty()) openMod = m;
+					else if (b == 2) Modules.toggleFav(m);
 				});
 				int by1 = Math.max(by, vy);
 				int by2 = Math.min(by + 14, vy + vh);
@@ -381,7 +415,7 @@ public class ClickGuiScreen extends Screen {
 		int cx = wx + SIDE + 10;
 		int cw = Math.min(ww - SIDE - 20, 320);
 		int vy = wy + TOP + 6;
-		int vh = wh - TOP - 12;
+		int vh = wh - TOP - 12 - BOT;
 		int total = 0;
 		for (Opt o : globalOpts) total += o.height() + 15;
 		maxScroll = Math.max(0, total - vh);
@@ -391,7 +425,7 @@ public class ClickGuiScreen extends Screen {
 		for (Opt o : globalOpts) {
 			int h = o.height() + 10;
 			if (y + h >= vy && y <= vy + vh) {
-				Theme.round(ctx, cx, y, cw, h, 0xAA140E22);
+				Theme.round(ctx, cx, y, cw, h, 0xFF161A22);
 				Theme.roundOutline(ctx, cx, y, cw, h, 0x30FFFFFF);
 				boolean hov = live && my >= vy && my < vy + vh && in(cx + 10, y + 5, cw - 20, o.height(), mx, my);
 				o.draw(ctx, textRenderer, cx + 10, y + 5, cw - 20, hov);
@@ -429,8 +463,8 @@ public class ClickGuiScreen extends Screen {
 		int dw = Math.min(214, ww - 40);
 		int dx = wx + ww - dw - 10;
 		int dy = wy + TOP + 8;
-		int dh = wh - TOP - 18;
-		Theme.round(ctx, dx, dy, dw, dh, 0xF2120C1E);
+		int dh = wh - TOP - 18 - BOT;
+		Theme.round(ctx, dx, dy, dw, dh, 0xF7111419);
 		Theme.roundOutline(ctx, dx, dy, dw, dh, Theme.alpha(accent, 0xB0));
 		hit(dx, dy, dw, dh, b -> {
 		});
@@ -442,7 +476,7 @@ public class ClickGuiScreen extends Screen {
 
 		int y = dy + 22;
 		for (String l : wrap(m.desc, dw - 20)) {
-			ctx.drawText(textRenderer, l, dx + 10, y, 0xFF7A7590, false);
+			ctx.drawText(textRenderer, l, dx + 10, y, 0xFF8B93A6, false);
 			y += 10;
 		}
 		y += 4;
@@ -467,7 +501,7 @@ public class ClickGuiScreen extends Screen {
 			y += h + 4;
 		}
 		ctx.disableScissor();
-		ctx.drawText(textRenderer, "Tuş: Ayarlar > Kontroller > 55N Menü", dx + 10, dy + dh - 12, 0xFF7A7590, false);
+		ctx.drawText(textRenderer, "Tuş: Ayarlar > Kontroller > 55N Menü", dx + 10, dy + dh - 12, 0xFF8B93A6, false);
 	}
 
 	// ---------------- girdi ----------------

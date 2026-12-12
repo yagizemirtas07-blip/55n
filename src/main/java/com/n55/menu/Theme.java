@@ -20,10 +20,10 @@ public final class Theme {
 	/** Son isim: kullanicinin RGB ile sectigi ozel tema. */
 	public static final int CUSTOM = 5;
 
-	public static final int BG = 0xE60A0F1C;
+	public static final int BG = 0xF20B0D12;
 	public static final int SLOT_BG = 0x66143A7A;
 	public static final int WHITE = 0xFFFFFFFF;
-	public static final int GRAY = 0xFFAAB4C8;
+	public static final int GRAY = 0xFF8B93A6;
 	public static final int GREEN = 0xFF4CE06A;
 
 	public static final int HEADER = 14;
@@ -97,13 +97,14 @@ public final class Theme {
 		c.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
 	}
 
-	/** Acik/kapali anahtar (toggle). 22x10 piksel. */
+	/** Acik/kapali anahtar (duz tasarim). 22x10 piksel. */
 	public static void pill(DrawContext c, int x, int y, boolean on) {
 		int w = 22;
 		int h = 10;
-		round(c, x, y, w, h, on ? accent() : 0xFF3A3548);
-		int kx = on ? x + w - h + 1 : x + 1;
-		round(c, kx, y + 1, h - 2, h - 2, 0xFFFFFFFF);
+		round(c, x, y, w, h, on ? alpha(accent(), 0x55) : Ui.CARD_HI);
+		roundOutline(c, x, y, w, h, on ? accent() : Ui.LINE);
+		int kx = on ? x + w - 8 : x + 2;
+		rect(c, kx, y + 2, 6, 6, on ? accentLight() : Ui.MUTED);
 	}
 
 	/** Dolu daire (yumusak parlama icin). */
