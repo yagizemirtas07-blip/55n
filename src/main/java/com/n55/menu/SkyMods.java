@@ -18,6 +18,109 @@ final class SkyMods {
 		return pick <= 0 || pick >= RGB.length ? Theme.accent() : 0xFF000000 | RGB[pick];
 	}
 
+	// ---- gokyuzu maskesi: ekranin hangi bolgeleri gokyuzu? (gorus yonunden isin atilarak kaba bir izgara)
+	private static final int CELL = 12;
+	private static boolean masking;
+	private static int gw;
+	private static int gh;
+	private static boolean[] sky = new boolean[0];
+	private static int cursor;
+
+	static void updateMask(MinecraftClient mc, int w, int h) {
+		var player = mc.player;
+		var world = mc.world;
+		if (player == null || world == null) return;
+		int nw = (w + CELL - 1) / CELL;
+		int nh = (h + CELL - 1) / CELL;
+		if (nw != gw || nh != gh || sky.length != nw * nh) {
+			gw = nw;
+			gh = nh;
+			sky = new boolean[nw * nh];
+			cursor = 0;
+		}
+		var cam = mc.gameRenderer.getCamera();
+		double yaw = Math.toRadians(cam.getYaw());
+		double pitch = Math.toRadians(cam.getPitch());
+		double cp = Math.cos(pitch);
+		double fx = -Math.sin(yaw) * cp;
+		double fy = -Math.sin(pitch);
+		double fz = Math.cos(yaw) * cp;
+		double rx = -Math.cos(yaw);
+		double rz = -Math.sin(yaw);
+		// up = right x forward
+		double ux = 0 * fz - rz * fy;
+		double uy = rz * fx - rx * fz;
+		double uz = rx * fy - 0 * fx;
+		double tanY = Math.tan(Math.toRadians(mc.options.getFov().getValue()) / 2.0);
+		double tanX = tanY * w / (double) h;
+		var eye = player.getEyePos();
+		int total = gw * gh;
+		int budget = Math.min(total, 110);
+		for (int i = 0; i < budget; i++) {
+			int idx = cursor;
+			cursor = (cursor + 1) % total;
+			int cx = idx % gw;
+			int cy = idx / gw;
+			double sx = (cx + 0.5) * CELL;
+			double sy = (cy + 0.5) * CELL;
+			double nx = (sx / w) * 2.0 - 1.0;
+			double ny = 1.0 - (sy / h) * 2.0;
+			double dx = fx + rx * nx * tanX + ux * ny * tanY;
+			double dy = fy + 0 * nx * tanX + uy * ny * tanY;
+			double dz = fz + rz * nx * tanX + uz * ny * tanY;
+			double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+			dx /= len;
+			dy /= len;
+			dz /= len;
+			var end = eye.add(dx * 96, dy * 96, dz * 96);
+			var hit = world.raycast(new net.minecraft.world.RaycastContext(eye, end,
+				net.minecraft.world.RaycastContext.ShapeType.COLLIDER, net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+			sky[idx] = hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS;
+		}
+	}
+
+	private static boolean isSky(int cx, int cy) {
+		if (!masking) return true;
+		if (cx < 0 || cy < 0 || cx >= gw || cy >= gh) return false;
+		return sky[cy * gw + cx];
+	}
+
+	private static void fill(DrawContext c, int x1, int y1, int x2, int y2, int col) {
+		if (!masking) {
+			c.fill(x1, y1, x2, y2, col);
+			return;
+		}
+		for (int y = y1; y < y2; ) {
+			int rowCell = Math.floorDiv(y, CELL);
+			int ny = Math.min(y2, (rowCell + 1) * CELL);
+			for (int x = x1; x < x2; ) {
+				int cell = Math.floorDiv(x, CELL);
+				int nx = Math.min(x2, (cell + 1) * CELL);
+				if (isSky(cell, rowCell)) c.fill(x, y, nx, ny, col);
+				x = nx;
+			}
+			y = ny;
+		}
+	}
+
+	private static void disc(DrawContext c, int cx, int cy, int r, int color, int step) {
+		if (r < 2) return;
+		for (int dy = -r; dy <= r; dy += step) {
+			int w = (int) Math.sqrt((double) r * r - (double) dy * dy);
+			fill(c, cx - w, cy + dy, cx + w, cy + dy + step, color);
+		}
+	}
+
+	private static void ring(DrawContext c, float cx, float cy, float r, int color) {
+		int n = Math.max(48, (int) (r * 2.5f));
+		for (int i = 0; i < n; i++) {
+			double ang = i * Math.PI * 2.0 / n;
+			int x = (int) (cx + Math.cos(ang) * r);
+			int y = (int) (cy + Math.sin(ang) * r);
+			fill(c, x, y, x + 2, y + 2, color);
+		}
+	}
+
 	private static float hash(int n) {
 		int x = n * 0x9E3779B1;
 		x ^= x >>> 15;
@@ -58,6 +161,15 @@ final class SkyMods {
 			addNum("density", "Yoğunluk", 10, 200, 10, 100, 0, "%");
 			addNum("bright", "Parlaklık", 20, 100, 5, 80, 0, "%");
 			addNum("opacity", "Opaklık", 10, 100, 5, 70, 0, "%");
+			if (kind == 0) {
+				addChoice("color2", "Disk dış rengi", COLORS, 4);
+				addNum("rot", "Disk dönüşü", -3f, 3f, 0.25f, 1f, 2, "x");
+				addNum("ring", "Halka yoğunluğu", 0, 200, 10, 100, 0, "%");
+				addNum("halo", "Halo parlaklığı", 0, 200, 10, 100, 0, "%");
+				addBool("showdisk", "Akresyon diski", true);
+				addBool("showring", "Foton halkası", true);
+				addBool("showhalo", "Işık halesi", true);
+			}
 			addBool("anim", "Animasyon", true);
 			addBool("lookup", "Sadece yukarı bakınca", true);
 			addBool("night", "Sadece gece", false);
@@ -75,7 +187,12 @@ final class SkyMods {
 				g *= n;
 			}
 			if (g < 0.02f) return;
-			paint(ctx, mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight(), g);
+			masking = true;
+			try {
+				paint(ctx, mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight(), g);
+			} finally {
+				masking = false;
+			}
 		}
 
 		/** Cizim: hem oyun icinde hem onizlemede kullanilir. g = 0..1 dis carpan. */
@@ -85,9 +202,9 @@ final class SkyMods {
 			float al = num("opacity") / 100f * g;
 			float br = num("bright") / 100f;
 			float size = num("size") / 100f;
-			float den = num("density") / 100f;
+			float den = num("density") / 100f * N55Config.I.fxQuality;
 			switch (kind) {
-				case 0 -> blackHole(ctx, w, h, t, col, al, br, size, den);
+				case 0 -> blackHole(ctx, w, h, t, this, col, al, br, size, den);
 				case 1 -> aurora(ctx, w, h, t, col, al * br, den, size);
 				case 2 -> stars(ctx, w, h, t, col, al * br, den, size);
 				case 3 -> galaxy(ctx, w, h, t, col, al * br, den, size);
@@ -112,7 +229,7 @@ final class SkyMods {
 			int s = Math.max(1, Math.round(size * (layer > 0.85f ? 2f : 1f)));
 			int px = (int) x;
 			int py = (int) y;
-			c.fill(px, py, px + s, py + s, a(layer > 0.9f ? 0xFFFFFFFF : col, al * tw * layer));
+			fill(c, px, py, px + s, py + s, a(layer > 0.9f ? 0xFFFFFFFF : col, al * tw * layer));
 		}
 	}
 
@@ -131,7 +248,7 @@ final class SkyMods {
 					float fade = (1f - f) * (1f - f);
 					int y0 = (int) (top + len * f);
 					int y1 = (int) (top + len * (f + 1f / segs)) + 1;
-					c.fill(x, y0, x + step, y1, a(shade, al * 0.5f * fade * (0.6f + 0.4f * (float) Math.sin(x * 0.05 + t))));
+					fill(c, x, y0, x + step, y1, a(shade, al * 0.5f * fade * (0.6f + 0.4f * (float) Math.sin(x * 0.05 + t))));
 				}
 			}
 		}
@@ -150,10 +267,10 @@ final class SkyMods {
 			float x = cx + (float) Math.cos(ang) * r;
 			float y = cy + (float) Math.sin(ang) * r * 0.42f;
 			float core = 1f - k;
-			c.fill((int) x, (int) y, (int) x + 1 + (core > 0.8f ? 1 : 0), (int) y + 1 + (core > 0.8f ? 1 : 0),
+			fill(c, (int) x, (int) y, (int) x + 1 + (core > 0.8f ? 1 : 0), (int) y + 1 + (core > 0.8f ? 1 : 0),
 				a(Theme.lerp(col, 0xFFFFFFFF, core), al * (0.35f + 0.65f * core)));
 		}
-		Theme.discStep(c, (int) cx, (int) cy, (int) (rmax * 0.12f), a(0xFFFFFFFF, al * 0.25f), 2);
+		disc(c, (int) cx, (int) cy, (int) (rmax * 0.12f), a(0xFFFFFFFF, al * 0.25f), 2);
 	}
 
 	private static void blobs(DrawContext c, int w, int h, float t, int col, float al, float den, float size, int count, int baseR) {
@@ -164,7 +281,7 @@ final class SkyMods {
 			float r = baseR * size * (3f + hash(i * 17) * 3f);
 			int cc = i % 2 == 0 ? col : Theme.lerp(col, 0xFF7B3DFF, 0.5f);
 			for (int k = 3; k >= 1; k--) {
-				Theme.discStep(c, (int) x, (int) y, (int) (r * k / 3f), a(cc, al * (4 - k) * 0.4f), 4);
+				disc(c, (int) x, (int) y, (int) (r * k / 3f), a(cc, al * (4 - k) * 0.4f), 4);
 			}
 		}
 	}
@@ -183,7 +300,7 @@ final class SkyMods {
 			int tail = Math.round(14 * size);
 			for (int k = 0; k < tail; k++) {
 				float f = 1f - k / (float) tail;
-				c.fill((int) (x + k * 3f), (int) (y - k * 1.8f), (int) (x + k * 3f) + 2, (int) (y - k * 1.8f) + 2,
+				fill(c, (int) (x + k * 3f), (int) (y - k * 1.8f), (int) (x + k * 3f) + 2, (int) (y - k * 1.8f) + 2,
 					a(k == 0 ? 0xFFFFFFFF : col, al * f * (1f - p * 0.5f)));
 			}
 		}
@@ -196,44 +313,56 @@ final class SkyMods {
 			float y = (hash(i * 5) * h * 0.7f + (float) Math.sin(t * 0.5 + i) * 6f);
 			float tw = 0.4f + 0.6f * (float) Math.sin(t * 2 + i * 1.3f) * (float) Math.sin(t * 2 + i * 1.3f);
 			int s = Math.max(1, Math.round(size));
-			c.fill((int) x, (int) y, (int) x + s, (int) y + s, a(col, al * tw));
+			fill(c, (int) x, (int) y, (int) x + s, (int) y + s, a(col, al * tw));
 		}
 	}
 
-	private static void blackHole(DrawContext c, int w, int h, float t, int col, float al, float br, float size, float den) {
+	private static void blackHole(DrawContext c, int w, int h, float t, SkyMod m, int col, float al, float br, float size, float den) {
 		float cx = w * 0.5f;
 		float cy = h * 0.24f;
 		float r = Math.min(w, h) * 0.06f * size;
-		// ik halo
-		for (int i = 4; i >= 1; i--) {
-			Theme.discStep(c, (int) cx, (int) cy, (int) (r * (1.6f + i * 0.55f)), a(col, al * br * 0.05f * (5 - i)), 4);
+		int col2 = color(m.pick("color2"));
+		float rot = m.num("rot");
+		float ringI = m.num("ring") / 100f;
+		float haloI = m.num("halo") / 100f;
+		if (m.flag("showhalo")) {
+			for (int i = 4; i >= 1; i--) {
+				disc(c, (int) cx, (int) cy, (int) (r * (1.6f + i * 0.55f)), a(col, al * br * haloI * 0.05f * (5 - i)), 4);
+			}
 		}
 		int n = (int) (150 * den);
-		// arka disk (karanligin arkasinda)
-		for (int i = 0; i < n; i++) {
-			float k = hash(i);
-			float rr = r * (1.4f + k * 2.6f);
-			float ang = hash(i + 77) * 6.2832f + t * (1.6f / (0.5f + k * 2f));
-			float sy = (float) Math.sin(ang);
-			if (sy > 0) continue;
-			float x = cx + (float) Math.cos(ang) * rr;
-			float y = cy + sy * rr * 0.28f;
-			c.fill((int) x, (int) y, (int) x + 1, (int) y + 1, a(Theme.lerp(0xFFFFFFFF, col, k), al * br * (1f - k * 0.5f)));
+		boolean disk = m.flag("showdisk");
+		// arka disk (olay ufkunun arkasinda)
+		if (disk) {
+			for (int i = 0; i < n; i++) {
+				float k = hash(i);
+				float rr = r * (1.4f + k * 2.6f);
+				float ang = hash(i + 77) * 6.2832f + t * rot * (1.6f / (0.5f + k * 2f));
+				float sy = (float) Math.sin(ang);
+				if (sy > 0) continue;
+				float x = cx + (float) Math.cos(ang) * rr;
+				float y = cy + sy * rr * 0.28f;
+				fill(c, (int) x, (int) y, (int) x + 1, (int) y + 1, a(Theme.lerp(col2, col, k), al * br * (1f - k * 0.5f)));
+			}
 		}
 		// olay ufku
-		Theme.discStep(c, (int) cx, (int) cy, (int) r, a(0xFF000000, Math.min(1f, al * 1.4f)), 2);
-		Theme.ring(c, cx, cy, r * 1.08f, a(0xFFFFFFFF, al * br * 0.9f));
-		Theme.ring(c, cx, cy, r * 1.2f, a(col, al * br * 0.6f));
+		disc(c, (int) cx, (int) cy, (int) r, a(0xFF000000, Math.min(1f, al * 1.4f)), 2);
+		if (m.flag("showring")) {
+			ring(c, cx, cy, r * 1.08f, a(0xFFFFFFFF, al * br * 0.9f * Math.min(1f, ringI)));
+			ring(c, cx, cy, r * 1.2f, a(col, al * br * 0.6f * ringI));
+		}
 		// on disk
-		for (int i = 0; i < n; i++) {
-			float k = hash(i);
-			float rr = r * (1.4f + k * 2.6f);
-			float ang = hash(i + 77) * 6.2832f + t * (1.6f / (0.5f + k * 2f));
-			float sy = (float) Math.sin(ang);
-			if (sy <= 0) continue;
-			float x = cx + (float) Math.cos(ang) * rr;
-			float y = cy + sy * rr * 0.28f;
-			c.fill((int) x, (int) y, (int) x + 2, (int) y + 1, a(Theme.lerp(0xFFFFFFFF, col, k), al * br * (1f - k * 0.4f)));
+		if (disk) {
+			for (int i = 0; i < n; i++) {
+				float k = hash(i);
+				float rr = r * (1.4f + k * 2.6f);
+				float ang = hash(i + 77) * 6.2832f + t * rot * (1.6f / (0.5f + k * 2f));
+				float sy = (float) Math.sin(ang);
+				if (sy <= 0) continue;
+				float x = cx + (float) Math.cos(ang) * rr;
+				float y = cy + sy * rr * 0.28f;
+				fill(c, (int) x, (int) y, (int) x + 2, (int) y + 1, a(Theme.lerp(col2, col, k), al * br * (1f - k * 0.4f)));
+			}
 		}
 	}
 }

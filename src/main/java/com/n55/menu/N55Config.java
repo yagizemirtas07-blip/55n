@@ -41,6 +41,9 @@ public final class N55Config {
 	public float animSpeed = 1f;
 	/** Menu olcegi (yazi okunabilirligi) ve panel sutun genisligi. */
 	public boolean setupDone;
+	/** Efekt kalitesi carpani (Performance Center). */
+	public float fxQuality = 1f;
+	public int perfProfile = 0;
 	/** 0 = Klasik, 1 = Panel */
 	public int defaultGui;
 	public float uiScale = 1.25f;

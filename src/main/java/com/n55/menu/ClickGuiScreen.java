@@ -406,10 +406,6 @@ public class ClickGuiScreen extends Screen {
 		return y + 24;
 	}
 
-	private static int x0(int v) {
-		return v;
-	}
-
 	private int listX() {
 		return tab == 0 ? wx + SIDE + 6 : wx + 12;
 	}
@@ -458,14 +454,13 @@ public class ClickGuiScreen extends Screen {
 			boolean on = m.enabled();
 			float[] an = anim.computeIfAbsent(m, k -> new float[] {0f, on ? 1f : 0f});
 			float stepA = animOn ? dtA * 9f * speed() : 1f;
-			boolean hovNow = live && my >= vy && my < vy + vh2 && in(x0(cx), y, cw, CARD_H, mx, my);
+			boolean hovNow = live && my >= vy && my < vy + vh2 && in(cx, y, cw, CARD_H, mx, my);
 			an[0] = hovNow ? Math.min(1f, an[0] + stepA) : Math.max(0f, an[0] - stepA);
 			an[1] = on ? Math.min(1f, an[1] + stepA) : Math.max(0f, an[1] - stepA);
 			boolean isSel = m == sel;
 			boolean inView = my >= vy && my < vy + vh2;
 			boolean hov = live && inView && in(x, y, cw, CARD_H, mx, my);
 			int base = Theme.lerp(Ui.CARD, Ui.CARD_HI, an[0]);
-			int fillC = Theme.lerp(base, Theme.lerp(Ui.CARD, Ui.a(accent, 0x40) | 0xFF000000 & 0, 0f), 0f);
 			Ui.surface(ctx, x, y, cw, CARD_H, base,
 				isSel ? Ui.a(accent, 0xE0) : Theme.lerp(Theme.lerp(Ui.LINE, Ui.a(accent, 0x50), an[0]), Ui.a(accent, 0x70), an[1]));
 			if (an[1] > 0.01f) Theme.round(ctx, x + 1, y + 1, cw - 2, CARD_H - 2, Ui.a(accent, (int) (0x1E * an[1])));

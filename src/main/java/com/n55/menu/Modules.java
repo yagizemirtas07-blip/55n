@@ -128,13 +128,28 @@ final class Modules {
 		return all;
 	}
 
+	/** Gokyuzu efektleri: HUD'in (hotbar vb.) ONUNDE, ayri bir katmanda cizilir. */
+	static void renderSky(DrawContext ctx) {
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (mc.player == null || mc.world == null || mc.options.hudHidden || mc.currentScreen != null) return;
+		boolean any = false;
+		for (SkyMods.SkyMod sm : SKY) if (sm.enabled()) any = true;
+		if (!any) return;
+		try {
+			SkyMods.updateMask(mc, mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight());
+			for (SkyMods.SkyMod sm : SKY) {
+				if (sm.enabled()) sm.overlay(ctx, mc);
+			}
+		} catch (RuntimeException e) {
+			System.err.println("[55N Menu] Gokyuzu efekti hatasi, efektler kapatildi: " + e);
+			for (SkyMods.SkyMod sm : SKY) sm.setEnabled(false);
+		}
+	}
+
 	static void renderHud(DrawContext ctx) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null || mc.options.hudHidden) return;
 		if (mc.currentScreen instanceof HudEditScreen) return;
-		for (SkyMods.SkyMod sm : SKY) {
-			if (sm.enabled()) sm.overlay(ctx, mc);
-		}
 		for (Mod m : ALL) {
 			if (!m.enabled() || m instanceof SkyMods.SkyMod) continue;
 			if (m instanceof HudMod h) h.render(ctx, mc);

@@ -58,6 +58,9 @@ public class N55Mod implements ClientModInitializer {
 			StaffTracker.tick(client);
 		});
 
+		HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, Identifier.of(ID, "sky"),
+			(context, tickCounter) -> Modules.renderSky(context));
+
 		HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, Identifier.of(ID, "panels"),
 			(context, tickCounter) -> {
 				Perf.frame();
