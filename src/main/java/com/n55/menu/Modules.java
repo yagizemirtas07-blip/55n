@@ -36,6 +36,8 @@ final class Modules {
 	static final EffectsHud EFFECTS = reg(new EffectsHud());
 	static final ItemsHud ITEMS = reg(new ItemsHud());
 	static final InventoryHud INVENTORY = reg(new InventoryHud());
+	static final MoreMods.ActiveModsHud ACTIVEMODS = reg(new MoreMods.ActiveModsHud());
+	static final MoreMods.PlayerInfoHud PLAYERINFO = reg(new MoreMods.PlayerInfoHud());
 	static final MoreMods.DirectionHud DIRECTION = reg(new MoreMods.DirectionHud());
 	static final MoreMods.WorldTimeHud WORLDTIME = reg(new MoreMods.WorldTimeHud());
 	static final MoreMods.SessionHud SESSION = reg(new MoreMods.SessionHud());
@@ -102,6 +104,7 @@ final class Modules {
 	static void toggle(Mod m) {
 		boolean v = !m.enabled();
 		m.setEnabled(v);
+		N55Config.I.markRecent(m.id);
 		Notify.push(Text.literal(m.name + (v ? " açıldı" : " kapandı"))
 			.formatted(v ? Formatting.GREEN : Formatting.RED));
 	}

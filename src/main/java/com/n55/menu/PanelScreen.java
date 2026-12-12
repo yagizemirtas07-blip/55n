@@ -37,6 +37,8 @@ public class PanelScreen extends Screen {
 	private final Map<String, Integer> scrolls = new HashMap<>();
 	private final Map<String, int[]> rects = new HashMap<>();
 	private final Map<String, Integer> maxScrolls = new HashMap<>();
+	private float effScale = 1f;
+	private final Map<Mod, List<Opt>> optCache = new HashMap<>();
 	private Mod expanded;
 	private Hit dragOpt;
 	private String dragCol;
@@ -73,9 +75,48 @@ public class PanelScreen extends Screen {
 		return mx >= x && mx < x + w && my >= y && my < y + h;
 	}
 
+	private static List<Mod> lookup(List<String> ids) {
+		List<Mod> out = new ArrayList<>();
+		for (String id : ids) {
+			for (Mod m : Modules.ALL) {
+				if (m.id.equals(id)) {
+					out.add(m);
+					break;
+				}
+			}
+		}
+		return out;
+	}
+
+	/** Modulun ayarlari + sonda "Ayarlari sifirla" dugmesi. */
+	private List<Opt> optsOf(Mod m) {
+		return optCache.computeIfAbsent(m, mod -> {
+			List<Opt> l = new ArrayList<>(mod.opts);
+			l.add(new Opt.Action("Ayarları sıfırla", () -> {
+				mod.resetSettings();
+				Notify.push(Text.literal(mod.name + " ayarları sıfırlandı"));
+			}));
+			return l;
+		});
+	}
+
+	private void toggleFav(Mod m) {
+		var f = N55Config.I.favorites;
+		boolean added = !f.remove(m.id);
+		if (added) f.add(m.id);
+		N55Config.save();
+		Notify.push(Text.literal(m.name + (added ? " favorilere eklendi" : " favorilerden çıkarıldı")));
+	}
+
 	private List<Col> columns() {
 		int pw = (int) Math.max(100f, Math.min(170f, N55Config.I.panelWidth));
 		List<Col> cols = new ArrayList<>();
+		if (query.isEmpty()) {
+			List<Mod> fav = lookup(N55Config.I.favorites);
+			if (!fav.isEmpty()) cols.add(new Col("FAV", "FAVORİLER", fav, null, pw));
+			List<Mod> rec = lookup(N55Config.I.recent);
+			if (!rec.isEmpty()) cols.add(new Col("RECENT", "SON KULLANILAN", rec, null, pw));
+		}
 		for (Cat c : Cat.values()) {
 			List<Mod> ms = new ArrayList<>();
 			for (Mod m : Modules.byCat(c)) {
@@ -113,7 +154,12 @@ public class PanelScreen extends Screen {
 		long now = System.currentTimeMillis();
 		Fx.nebula(ctx, width, height, now, N55Config.I.nebula);
 
+		List<Col> cols = columns();
 		float s = scale();
+		int need = 8 - GAP;
+		for (Col c0 : cols) need += c0.w() + GAP;
+		if (need > width / s) s = Math.max(0.5f, width / (float) need);
+		effScale = s;
 		int vw = (int) (width / s);
 		int vh = (int) (height / s);
 		int mx = (int) (rmx / s);
@@ -126,7 +172,6 @@ public class PanelScreen extends Screen {
 		m.pushMatrix();
 		m.scale(s, s);
 
-		List<Col> cols = columns();
 		int totalW = -GAP;
 		for (Col c : cols) totalW += c.w() + GAP;
 		int defX = Math.max(4, (vw - totalW) / 2);
@@ -149,7 +194,7 @@ public class PanelScreen extends Screen {
 			if (c.mods() != null) {
 				for (Mod md : c.mods()) {
 					content += ROW;
-					if (md == expanded) for (Opt o : md.opts) content += o.height() + 2;
+					if (md == expanded) for (Opt o : optsOf(md)) content += o.height() + 2;
 				}
 			} else {
 				for (Opt o : c.opts()) content += o.height() + 4;
@@ -199,24 +244,26 @@ public class PanelScreen extends Screen {
 						if (isOn) ctx.fill(x + 3, ry + 2, x + 5, ry + ROW - 3, accent);
 						ctx.drawText(textRenderer, textRenderer.trimToWidth(md.name, c.w() - 28), x + 9, ry + 3,
 							isOn ? Theme.WHITE : 0xFFB4B8CC, false);
-						if (!md.opts.isEmpty()) {
-							ctx.drawText(textRenderer, md == expanded ? "-" : "+", x + c.w() - 13, ry + 3, Theme.GRAY, false);
+						if (N55Config.I.favorites.contains(md.id)) {
+							ctx.drawText(textRenderer, "*", x + c.w() - 22, ry + 3, 0xFFFFD34D, false);
 						}
+						ctx.drawText(textRenderer, md == expanded ? "-" : "+", x + c.w() - 13, ry + 3, Theme.GRAY, false);
 						final Mod mm = md;
 						hits.add(new Hit(x + 3, ry, c.w() - 6, ROW - 1, b -> {
 							if (b == 0) Modules.toggle(mm);
-							else if (b == 1 && !mm.opts.isEmpty()) expanded = expanded == mm ? null : mm;
+							else if (b == 1) expanded = expanded == mm ? null : mm;
+							else if (b == 2) toggleFav(mm);
 						}, null));
 						if (hov) {
 							tipTitle = md.name;
-							tipDesc = md.desc + (md.opts.isEmpty() ? "" : "  [Sağ tık: ayarlar]");
+							tipDesc = md.desc + "  [Sağ tık: ayarlar | Orta tık: favori]";
 							tipX = mx;
 							tipY = my;
 						}
 					}
 					ry += ROW;
 					if (md == expanded) {
-						for (Opt o : md.opts) {
+						for (Opt o : optsOf(md)) {
 							int oh = o.height();
 							if (ry >= bt && ry + oh <= bb) {
 								boolean oh2 = in(x + 8, ry, c.w() - 16, oh, mx, my);
@@ -288,6 +335,14 @@ public class PanelScreen extends Screen {
 		ctx.drawText(textRenderer, back, 15, 12, Theme.WHITE, false);
 		hits.add(new Hit(8, 8, kw, 16, b -> client.setScreen(new ClickGuiScreen(false)), null));
 
+		String keys = "TUŞLAR";
+		int tw2 = textRenderer.getWidth(keys) + 14;
+		int tx2 = 8 + kw + 6;
+		Theme.round(ctx, tx2, 8, tw2, 16, 0xDD0B0F1A);
+		Theme.roundOutline(ctx, tx2, 8, tw2, 16, Theme.alpha(accent, 0x80));
+		ctx.drawText(textRenderer, keys, tx2 + 7, 12, Theme.WHITE, false);
+		hits.add(new Hit(tx2, 8, tw2, 16, b -> client.setScreen(new KeybindScreen()), null));
+
 		m.popMatrix();
 
 		// arama kutusu (olceksiz, ekranin ustunde)
@@ -304,7 +359,7 @@ public class PanelScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
-		float s = scale();
+		float s = effScale;
 		double mx = click.x() / s;
 		double my = click.y() / s;
 		lastX = mx;
@@ -327,7 +382,7 @@ public class PanelScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
-		float s = scale();
+		float s = effScale;
 		lastX = click.x() / s;
 		lastY = click.y() / s;
 		if (dragOpt != null) {
@@ -360,7 +415,7 @@ public class PanelScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		float s = scale();
+		float s = effScale;
 		double mx = mouseX / s;
 		double my = mouseY / s;
 		for (Map.Entry<String, int[]> e : rects.entrySet()) {

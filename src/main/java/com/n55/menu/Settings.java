@@ -39,6 +39,12 @@ final class Settings {
 			N55Config.I.notify = v;
 			N55Config.save();
 		}));
+		l.add(new Opt.Choice("Bildirim yeri", new String[] {"Sağ alt", "Sağ üst", "Sol alt", "Sol üst"},
+			() -> N55Config.I.notifyPos, v -> {
+				N55Config.I.notifyPos = v;
+				N55Config.save();
+			}));
+		l.add(new Opt.Num("Bildirim süresi", 1, 8, 0.5f, 1, " sn", () -> N55Config.I.notifyTime, v -> N55Config.I.notifyTime = v));
 
 		l.add(new Opt.Choice("Marka", new String[] {"TENGO×ATSQ", "55N"}, () -> N55Config.I.brand, v -> {
 			N55Config.I.brand = v;
@@ -58,6 +64,26 @@ final class Settings {
 		channel(l, "Özel ikincil G", true, 8);
 		channel(l, "Özel ikincil B", true, 0);
 
+		for (int i = 0; i < 3; i++) {
+			final int n = i;
+			l.add(new Opt.Action("Temayı slot " + (n + 1) + "'e kaydet", () -> {
+				N55Config.I.savedThemes[n * 2] = Theme.accent();
+				N55Config.I.savedThemes[n * 2 + 1] = Theme.secondary();
+				N55Config.save();
+				Notify.push(Text.literal("Tema slot " + (n + 1) + " kaydedildi"));
+			}));
+			l.add(new Opt.Action("Tema slot " + (n + 1) + " uygula", () -> {
+				if (N55Config.I.savedThemes[n * 2] == 0) {
+					Notify.push(Text.literal("Tema slot " + (n + 1) + " boş"));
+					return;
+				}
+				N55Config.I.customAccent = N55Config.I.savedThemes[n * 2];
+				N55Config.I.customSecondary = N55Config.I.savedThemes[n * 2 + 1];
+				N55Config.I.themeIndex = Theme.CUSTOM;
+				N55Config.save();
+				Notify.push(Text.literal("Tema slot " + (n + 1) + " uygulandı"));
+			}));
+		}
 		l.add(new Opt.Num("Panel opaklığı", 40, 100, 5, 0, "%", () -> N55Config.I.uiAlpha, v -> N55Config.I.uiAlpha = v));
 		l.add(new Opt.Num("Panel ölçeği", 0.7f, 1.5f, 0.05f, 2, "x", () -> N55Config.I.menuScale, v -> N55Config.I.menuScale = v));
 		l.add(new Opt.Num("Panel genişliği", 100, 170, 2, 0, " px", () -> N55Config.I.panelWidth, v -> N55Config.I.panelWidth = v));

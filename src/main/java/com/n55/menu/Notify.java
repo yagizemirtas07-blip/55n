@@ -13,7 +13,6 @@ final class Notify {
 	}
 
 	private static final List<Item> LIST = new ArrayList<>();
-	private static final long LIFE = 3500L;
 
 	private Notify() {
 	}
@@ -26,17 +25,22 @@ final class Notify {
 
 	static void render(DrawContext ctx, MinecraftClient mc) {
 		long now = System.currentTimeMillis();
-		LIST.removeIf(n -> now - n.time() > LIFE);
+		final long life = (long) (Math.max(1f, Math.min(8f, N55Config.I.notifyTime)) * 1000f);
+		LIST.removeIf(n -> now - n.time() > life);
+		int pos = N55Config.I.notifyPos;
+		boolean right = pos < 2;
+		boolean bottom = pos == 0 || pos == 2;
 		int sw = mc.getWindow().getScaledWidth();
 		int sh = mc.getWindow().getScaledHeight();
 		for (int i = 0; i < LIST.size(); i++) {
 			Item n = LIST.get(LIST.size() - 1 - i);
 			long age = now - n.time();
 			float in = Fx.easeOutCubic(Fx.clamp01(age / 250f));
-			float out = Fx.clamp01((age - (LIFE - 300f)) / 300f);
+			float out = Fx.clamp01((age - (life - 300f)) / 300f);
 			int w = mc.textRenderer.getWidth(n.text()) + 18;
-			int x = (int) (sw - (w + 6) * in + out * (w + 10));
-			int y = sh - 52 - i * 20;
+			int x = right ? (int) (sw - (w + 6) * in + out * (w + 10))
+				: (int) (6 - (w + 6) * (1f - in) - out * (w + 10));
+			int y = bottom ? sh - 52 - i * 20 : 8 + i * 20;
 			Theme.round(ctx, x, y, w, 16, 0xE00A0612);
 			Theme.roundOutline(ctx, x, y, w, 16, Theme.alpha(Theme.accent(), 0xA0));
 			ctx.fill(x, y + 3, x + 2, y + 13, Theme.accent());

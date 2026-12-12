@@ -103,14 +103,32 @@ abstract class TextHud extends HudMod {
 
 	TextHud(String id, String name, String desc, boolean defaultOn, int x, int y) {
 		super(id, name, Cat.HUD, desc, defaultOn, x, y, true);
+		addChoice("tcolor", "Değer rengi", COLORS, 0);
 	}
 
 	abstract List<Text> lines(MinecraftClient mc);
 
+	private static final String[] COLORS = {"Beyaz", "Tema", "Kırmızı", "Yeşil", "Sarı", "Cyan", "Pembe", "Turuncu"};
+	private static int valueColor = 0xFFFFFF;
+
 	static Text kv(String k, String v) {
 		int rgb = Theme.accentLight() & 0xFFFFFF;
+		int vc = valueColor;
 		return Text.literal(k + " ").styled(s -> s.withColor(rgb))
-			.append(Text.literal(v).formatted(Formatting.WHITE));
+			.append(Text.literal(v).styled(s -> s.withColor(vc)));
+	}
+
+	private int pickColor() {
+		return switch (pick("tcolor")) {
+			case 1 -> Theme.accentLight() & 0xFFFFFF;
+			case 2 -> 0xFF5555;
+			case 3 -> 0x55FF55;
+			case 4 -> 0xFFE055;
+			case 5 -> 0x55FFFF;
+			case 6 -> 0xFF77DD;
+			case 7 -> 0xFFAA33;
+			default -> 0xFFFFFF;
+		};
 	}
 
 	@Override
@@ -118,6 +136,7 @@ abstract class TextHud extends HudMod {
 		long now = System.currentTimeMillis();
 		if (now - lastUpdate >= 100L) {
 			lastUpdate = now;
+			valueColor = pickColor();
 			cache = lines(mc);
 			if (cache.isEmpty()) {
 				cachedSize = new int[] {0, 0};

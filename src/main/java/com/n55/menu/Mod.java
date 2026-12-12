@@ -50,6 +50,16 @@ abstract class Mod {
 	void overlay(DrawContext ctx, MinecraftClient mc) {
 	}
 
+	/** Bu modulun tum ayarlarini varsayilana dondurur (acik/kapali durumu degismez). */
+	void resetSettings() {
+		String prefix = id + ".";
+		N55Config.I.flags.keySet().removeIf(k -> k.startsWith(prefix));
+		N55Config.I.nums.keySet().removeIf(k -> k.startsWith(prefix));
+		N55Config.I.picks.keySet().removeIf(k -> k.startsWith(prefix));
+		N55Config.I.pos.remove(id);
+		N55Config.save();
+	}
+
 	boolean isHud() {
 		return false;
 	}

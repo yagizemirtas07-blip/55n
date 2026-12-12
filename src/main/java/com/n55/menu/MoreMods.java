@@ -316,4 +316,40 @@ final class MoreMods {
 			if (!enabledNow) on = false;
 		}
 	}
+
+	/** Acik modullerin listesi. */
+	static final class ActiveModsHud extends TextHud {
+		ActiveModsHud() {
+			super("activemods", "Aktif Modüller", "Açık olan modülleri liste halinde gösterir.", false, 5000, 40);
+		}
+
+		@Override
+		List<Text> lines(MinecraftClient mc) {
+			List<Text> out = new ArrayList<>();
+			int rgb = Theme.accentLight() & 0xFFFFFF;
+			for (Mod m : Modules.ALL) {
+				if (m == this || !m.enabled()) continue;
+				if (out.size() >= 12) break;
+				out.add(Text.literal(m.name).styled(st -> st.withColor(rgb)));
+			}
+			return out;
+		}
+	}
+
+	/** Can, aclik ve seviye. */
+	static final class PlayerInfoHud extends TextHud {
+		PlayerInfoHud() {
+			super("playerinfo", "Oyuncu Bilgisi", "Canını, açlığını ve seviyeni gösterir.", false, 6, 370);
+		}
+
+		@Override
+		List<Text> lines(MinecraftClient mc) {
+			var p = mc.player;
+			if (p == null) return List.of();
+			return List.of(
+				kv("Can", String.format(Locale.ROOT, "%.1f/%.0f", p.getHealth(), p.getMaxHealth())),
+				kv("Açlık", String.valueOf(p.getHungerManager().getFoodLevel())),
+				kv("Seviye", String.valueOf(p.experienceLevel)));
+		}
+	}
 }

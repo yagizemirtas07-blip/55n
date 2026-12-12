@@ -39,6 +39,13 @@ public final class N55Config {
 	// Menu gorunumu
 	public float uiAlpha = 95f;
 	public float animSpeed = 1f;
+	public float notifyTime = 3.5f;
+	/** 0 sag alt, 1 sag ust, 2 sol alt, 3 sol ust */
+	public int notifyPos = 0;
+	/** Kayitli ozel temalar: {ana1, ikincil1, ana2, ikincil2, ana3, ikincil3}; 0 = bos */
+	public int[] savedThemes = new int[6];
+	public List<String> favorites = new ArrayList<>();
+	public List<String> recent = new ArrayList<>();
 	/** 0 = TENGO x ATSQ, 1 = 55N */
 	public int brand = 0;
 	public float menuScale = 1f;
@@ -87,6 +94,12 @@ public final class N55Config {
 				if (loaded.picks == null) loaded.picks = new HashMap<>();
 				if (loaded.pos == null) loaded.pos = new HashMap<>();
 				if (loaded.panelPos == null) loaded.panelPos = new HashMap<>();
+			if (loaded.favorites == null) loaded.favorites = new ArrayList<>();
+			if (loaded.recent == null) loaded.recent = new ArrayList<>();
+			if (loaded.savedThemes == null || loaded.savedThemes.length < 6) loaded.savedThemes = new int[6];
+				if (loaded.favorites == null) loaded.favorites = new ArrayList<>();
+				if (loaded.recent == null) loaded.recent = new ArrayList<>();
+				if (loaded.savedThemes == null || loaded.savedThemes.length < 6) loaded.savedThemes = new int[6];
 				I = loaded;
 			}
 		} catch (Exception e) {
@@ -135,6 +148,13 @@ public final class N55Config {
 			System.err.println("[55N Menu] Profil okunamadi: " + e);
 			return false;
 		}
+	}
+
+	/** Son kullanilan moduller (en yeni basta, en fazla 6). */
+	public void markRecent(String id) {
+		recent.remove(id);
+		recent.add(0, id);
+		while (recent.size() > 6) recent.remove(recent.size() - 1);
 	}
 
 	public void resetPositions() {

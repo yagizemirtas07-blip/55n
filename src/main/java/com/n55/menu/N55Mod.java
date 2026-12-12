@@ -15,7 +15,8 @@ import org.lwjgl.glfw.GLFW;
 public class N55Mod implements ClientModInitializer {
 	public static final String ID = "n55menu";
 
-	private static KeyBinding openKey;
+	static KeyBinding openKey;
+	static final java.util.Map<Mod, KeyBinding> MOD_KEYS = new java.util.LinkedHashMap<>();
 	static KeyBinding zoomKey;
 	static KeyBinding freelookKey;
 
@@ -34,7 +35,7 @@ public class N55Mod implements ClientModInitializer {
 			new KeyBinding("key." + ID + ".freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
 
 		// Her modul icin Kontroller menusunden atanabilen (varsayilan bos) ac/kapat tusu
-		java.util.Map<Mod, KeyBinding> modKeys = new java.util.LinkedHashMap<>();
+		java.util.Map<Mod, KeyBinding> modKeys = MOD_KEYS;
 		for (Mod m : Modules.ALL) {
 			modKeys.put(m, KeyBindingHelper.registerKeyBinding(new KeyBinding(
 				"key." + ID + ".mod." + m.id, InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category)));
