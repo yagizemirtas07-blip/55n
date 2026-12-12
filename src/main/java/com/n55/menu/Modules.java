@@ -69,6 +69,14 @@ final class Modules {
 		return m;
 	}
 
+	/** Eklenti modulleri (AddonHost) icin: ayni kayit listesine eklenir. */
+	static void registerExternal(Mod m) {
+		for (Mod e : ALL) {
+			if (e.id.equals(m.id)) throw new IllegalStateException("Ayni modul kimligi zaten var: " + m.id);
+		}
+		ALL.add(m);
+	}
+
 	static void init() {
 		// sinif yuklenince moduller kaydedilir
 	}

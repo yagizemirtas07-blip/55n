@@ -24,6 +24,7 @@ public class N55Mod implements ClientModInitializer {
 	public void onInitializeClient() {
 		N55Config.load();
 		Modules.init();
+		AddonHost.loadAll();
 
 		KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(ID, "main"));
 		openKey = KeyBindingHelper.registerKeyBinding(
