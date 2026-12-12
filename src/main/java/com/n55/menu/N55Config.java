@@ -43,6 +43,11 @@ public final class N55Config {
 	public boolean setupDone;
 	/** Efekt kalitesi carpani (Performance Center). */
 	public float fxQuality = 1f;
+	public boolean animOpen = true;
+	public boolean animClose = true;
+	public boolean animHover = true;
+	public float animIntensity = 1f;
+	public float skyOpacity = 1f;
 	public int perfProfile = 0;
 	/** 0 = Klasik, 1 = Panel */
 	public int defaultGui;

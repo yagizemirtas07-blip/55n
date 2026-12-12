@@ -110,7 +110,7 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public void close() {
-		if (!N55Config.I.animations || introRunning()) {
+		if (!N55Config.I.animations || !N55Config.I.animClose || introRunning()) {
 			client.setScreen(null);
 			return;
 		}
@@ -431,7 +431,7 @@ public class ClickGuiScreen extends Screen {
 			lastKey = key;
 			listT = nowA;
 		}
-		boolean animOn = N55Config.I.animations;
+		boolean animOn = N55Config.I.animations && N55Config.I.animHover;
 		float enter = animOn ? Fx.smooth((nowA - listT) * speed() / 220f) : 1f;
 
 		// baslik
@@ -448,7 +448,7 @@ public class ClickGuiScreen extends Screen {
 			Mod m = list.get(i);
 			int x = cx;
 			float stag = animOn ? Fx.smooth(((nowA - listT) * speed() - i * 25f) / 200f) : 1f;
-			int y = vy + i * (CARD_H + GAP) - scroll + (int) ((1f - Math.min(enter, stag)) * 10f);
+			int y = vy + i * (CARD_H + GAP) - scroll + (int) ((1f - Math.min(enter, stag)) * 10f * N55Config.I.animIntensity);
 			if (y + CARD_H < vy || y > vy + vh2) continue;
 
 			boolean on = m.enabled();

@@ -202,7 +202,7 @@ public class PanelScreen extends Screen {
 				return;
 			}
 		} else {
-			open = anim ? Fx.smooth((now - t0) * sp / 300f) : 1f;
+			open = anim && N55Config.I.animOpen ? Fx.smooth((now - t0) * sp / 300f) : 1f;
 		}
 
 		// ayar alani animasyonu
@@ -257,7 +257,7 @@ public class PanelScreen extends Screen {
 			x = Math.max(0, Math.min(x, vw - c.w()));
 			y = Math.max(TOP + 2, Math.min(y, vh - BOT - 40));
 			defX += c.w() + GAP;
-			int dy = y + (int) ((1f - open) * 10f);
+			int dy = y + (int) ((1f - open) * 10f * N55Config.I.animIntensity);
 			boolean collapsed = N55Config.I.collapsed.contains(c.id());
 
 			// icerik yuksekligi
@@ -455,6 +455,7 @@ public class PanelScreen extends Screen {
 		bx0 = topButton(ctx, bx0, "HIZLI", mx, my, false, b -> client.setScreen(new QuickScreen()));
 		bx0 = topButton(ctx, bx0, "YARDIM", mx, my, false, b -> client.setScreen(new HelpScreen()));
 		bx0 = topButton(ctx, bx0, "PERF", mx, my, false, b -> client.setScreen(new PerfScreen()));
+		bx0 = topButton(ctx, bx0, "STÜDYO", mx, my, false, b -> client.setScreen(new StudioHub(0)));
 		int rightX = vw - 8;
 		int cw = textRenderer.getWidth("X") + 16;
 		rightX -= cw;
@@ -582,7 +583,7 @@ public class PanelScreen extends Screen {
 	/** Kapanis animasyonu: ekran aniden kaybolmaz, once sonuyor. */
 	@Override
 	public void close() {
-		if (!N55Config.I.animations) {
+		if (!N55Config.I.animations || !N55Config.I.animClose) {
 			client.setScreen(null);
 			return;
 		}

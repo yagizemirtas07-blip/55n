@@ -18,25 +18,38 @@ final class SkyMods {
 		return pick <= 0 || pick >= RGB.length ? Theme.accent() : 0xFF000000 | RGB[pick];
 	}
 
-	// ---- gokyuzu maskesi: ekranin hangi bolgeleri gokyuzu? (gorus yonunden isin atilarak kaba bir izgara)
-	private static final int CELL = 12;
+	// ---- gokyuzu maskesi -----------------------------------------------------------
+	// Panorama onbellegi: gokyuzu bilgisi EKRANA degil BAKIS YONUNE (yaw/pitch izgarasi) kaydedilir.
+	// Kamera donunce onceden hesaplanmis yonler aninda kullanilir (gecikme yok); sadece yeni yonler isin atar.
+	// Oyuncu 1.5 blok hareket edince onbellek gecersiz olur. Kenarlar bilineer yumusatilir.
+	private static final int CELL = 8;
+	private static final int PY = 180; // 2 derece
+	private static final int PP = 90;
+	private static final byte[] panoVal = new byte[PY * PP];
+	private static final int[] panoEpoch = new int[PY * PP];
+	private static final long[] panoTime = new long[PY * PP];
+	private static int epoch = 1;
+	private static net.minecraft.util.math.Vec3d epochEye = net.minecraft.util.math.Vec3d.ZERO;
 	private static boolean masking;
 	private static int gw;
 	private static int gh;
-	private static boolean[] sky = new boolean[0];
-	private static int cursor;
+	private static float[] cov = new float[0];
 
 	static void updateMask(MinecraftClient mc, int w, int h) {
 		var player = mc.player;
 		var world = mc.world;
 		if (player == null || world == null) return;
+		var eye = player.getEyePos();
+		if (eye.squaredDistanceTo(epochEye) > 2.25) {
+			epoch++;
+			epochEye = eye;
+		}
 		int nw = (w + CELL - 1) / CELL;
 		int nh = (h + CELL - 1) / CELL;
-		if (nw != gw || nh != gh || sky.length != nw * nh) {
+		if (nw != gw || nh != gh || cov.length != nw * nh) {
 			gw = nw;
 			gh = nh;
-			sky = new boolean[nw * nh];
-			cursor = 0;
+			cov = new float[nw * nh];
 		}
 		var cam = mc.gameRenderer.getCamera();
 		double yaw = Math.toRadians(cam.getYaw());
@@ -47,42 +60,66 @@ final class SkyMods {
 		double fz = Math.cos(yaw) * cp;
 		double rx = -Math.cos(yaw);
 		double rz = -Math.sin(yaw);
-		// up = right x forward
-		double ux = 0 * fz - rz * fy;
+		double ux = -rz * fy;
 		double uy = rz * fx - rx * fz;
-		double uz = rx * fy - 0 * fx;
+		double uz = rx * fy;
 		double tanY = Math.tan(Math.toRadians(mc.options.getFov().getValue()) / 2.0);
 		double tanX = tanY * w / (double) h;
-		var eye = player.getEyePos();
-		int total = gw * gh;
-		int budget = Math.min(total, 110);
-		for (int i = 0; i < budget; i++) {
-			int idx = cursor;
-			cursor = (cursor + 1) % total;
+		long now = System.currentTimeMillis();
+		long deadline = System.nanoTime() + 1_500_000L;
+		int rays = 0;
+		// merkezden disa dogru degil, basit sirayla; butce dolunca kalanlar sonraki kareye
+		for (int idx = 0; idx < gw * gh; idx++) {
 			int cx = idx % gw;
 			int cy = idx / gw;
-			double sx = (cx + 0.5) * CELL;
-			double sy = (cy + 0.5) * CELL;
-			double nx = (sx / w) * 2.0 - 1.0;
-			double ny = 1.0 - (sy / h) * 2.0;
+			double nx = ((cx + 0.5) * CELL / w) * 2.0 - 1.0;
+			double ny = 1.0 - ((cy + 0.5) * CELL / h) * 2.0;
 			double dx = fx + rx * nx * tanX + ux * ny * tanY;
-			double dy = fy + 0 * nx * tanX + uy * ny * tanY;
+			double dy = fy + uy * ny * tanY;
 			double dz = fz + rz * nx * tanX + uz * ny * tanY;
 			double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-			dx /= len;
-			dy /= len;
-			dz /= len;
-			var end = eye.add(dx * 96, dy * 96, dz * 96);
-			var hit = world.raycast(new net.minecraft.world.RaycastContext(eye, end,
-				net.minecraft.world.RaycastContext.ShapeType.COLLIDER, net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
-			sky[idx] = hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS;
+			double yawDeg = Math.toDegrees(Math.atan2(-dx, dz));
+			double pitchDeg = Math.toDegrees(-Math.asin(Math.max(-1.0, Math.min(1.0, dy / len))));
+			int yi = Math.floorMod((int) Math.floor((yawDeg + 180.0) / 2.0), PY);
+			int pi = Math.max(0, Math.min(PP - 1, (int) Math.floor((pitchDeg + 90.0) / 2.0)));
+			int pidx = pi * PY + yi;
+			if (panoEpoch[pidx] != epoch || now - panoTime[pidx] > 1500L) {
+				if (rays < 400 && System.nanoTime() < deadline) {
+					double cyw = Math.toRadians(yi * 2.0 - 180.0 + 1.0);
+					double cpt = Math.toRadians(pi * 2.0 - 90.0 + 1.0);
+					double cpc = Math.cos(cpt);
+					var dir = new net.minecraft.util.math.Vec3d(-Math.sin(cyw) * cpc, -Math.sin(cpt), Math.cos(cyw) * cpc);
+					var end = eye.add(dir.multiply(96));
+					var hit = world.raycast(new net.minecraft.world.RaycastContext(eye, end,
+						net.minecraft.world.RaycastContext.ShapeType.COLLIDER, net.minecraft.world.RaycastContext.FluidHandling.NONE, player));
+					panoVal[pidx] = (byte) (hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS ? 1 : 0);
+					panoEpoch[pidx] = epoch;
+					panoTime[pidx] = now;
+					rays++;
+				}
+			}
+			// hic hesaplanmamis yon: gokyuzu degil say (guvenli taraf)
+			float target = panoEpoch[pidx] != 0 && panoVal[pidx] == 1 ? 1f : 0f;
+			cov[idx] += (target - cov[idx]) * 0.5f;
 		}
 	}
 
-	private static boolean isSky(int cx, int cy) {
-		if (!masking) return true;
-		if (cx < 0 || cy < 0 || cx >= gw || cy >= gh) return false;
-		return sky[cy * gw + cx];
+	/** Hucre merkezindeki gokyuzu orani (komsularla yumusatilmis, 0..1). */
+	private static float coverage(int cx, int cy) {
+		if (!masking) return 1f;
+		if (cx < 0 || cy < 0 || cx >= gw || cy >= gh) return 0f;
+		float sum = cov[cy * gw + cx] * 4f;
+		float n = 4f;
+		if (cx > 0) { sum += cov[cy * gw + cx - 1]; n++; }
+		if (cx < gw - 1) { sum += cov[cy * gw + cx + 1]; n++; }
+		if (cy > 0) { sum += cov[(cy - 1) * gw + cx]; n++; }
+		if (cy < gh - 1) { sum += cov[(cy + 1) * gw + cx]; n++; }
+		return sum / n;
+	}
+
+	private static int scaleA(int col, float f) {
+		int al = (int) (((col >>> 24) & 255) * f);
+		return (Math.max(0, Math.min(255, al)) << 24) | (col & 0xFFFFFF);
 	}
 
 	private static void fill(DrawContext c, int x1, int y1, int x2, int y2, int col) {
@@ -96,7 +133,8 @@ final class SkyMods {
 			for (int x = x1; x < x2; ) {
 				int cell = Math.floorDiv(x, CELL);
 				int nx = Math.min(x2, (cell + 1) * CELL);
-				if (isSky(cell, rowCell)) c.fill(x, y, nx, ny, col);
+				float cv = coverage(cell, rowCell);
+				if (cv > 0.06f) c.fill(x, y, nx, ny, scaleA(col, cv));
 				x = nx;
 			}
 			y = ny;
@@ -121,7 +159,7 @@ final class SkyMods {
 		}
 	}
 
-	/** Maskeli doku cizimi: sadece gokyuzu hucrelerinde, birlesik seritler halinde. */
+	/** Maskeli doku cizimi: sadece gokyuzu hucrelerinde, esit orandaki hucreler birlestirilerek. */
 	private static void tex(DrawContext c, net.minecraft.util.Identifier id, int x, int y, int w, int h, int tw, int th, int color) {
 		if (w < 2 || h < 2 || ((color >>> 24) & 255) < 3) return;
 		var pipe = net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED;
@@ -138,12 +176,13 @@ final class SkyMods {
 			int cx = Math.floorDiv(Math.max(0, x), CELL);
 			int cxEnd = Math.floorDiv(x + w - 1, CELL);
 			while (cx <= cxEnd) {
-				if (!isSky(cx, cy)) {
+				int q = Math.round(coverage(cx, cy) * 5f);
+				if (q <= 0) {
 					cx++;
 					continue;
 				}
 				int start = cx;
-				while (cx + 1 <= cxEnd && isSky(cx + 1, cy)) cx++;
+				while (cx + 1 <= cxEnd && Math.round(coverage(cx + 1, cy) * 5f) == q) cx++;
 				int sx0 = Math.max(x, start * CELL);
 				int sx1 = Math.min(x + w, (cx + 1) * CELL);
 				cx++;
@@ -152,7 +191,7 @@ final class SkyMods {
 				float v = (ry0 - y) * th / (float) h;
 				int rw = Math.max(1, Math.round((sx1 - sx0) * tw / (float) w));
 				int rh = Math.max(1, Math.round((ry1 - ry0) * th / (float) h));
-				c.drawTexture(pipe, id, sx0, ry0, u, v, sx1 - sx0, ry1 - ry0, rw, rh, tw, th, color);
+				c.drawTexture(pipe, id, sx0, ry0, u, v, sx1 - sx0, ry1 - ry0, rw, rh, tw, th, scaleA(color, q / 5f));
 			}
 		}
 	}
@@ -240,7 +279,7 @@ final class SkyMods {
 			if (!SkyTex.ensure()) return;
 			float t = (flag("anim") ? System.currentTimeMillis() % 3_600_000L : 0L) / 1000f * num("speed");
 			int col = color(pick("color"));
-			float al = num("opacity") / 100f * g;
+			float al = num("opacity") / 100f * g * N55Config.I.skyOpacity;
 			float br = num("bright") / 100f;
 			float size = num("size") / 100f;
 			float den = num("density") / 100f * N55Config.I.fxQuality;
@@ -321,6 +360,21 @@ final class SkyMods {
 				tex(c, SkyTex.NEBULA, x0, y0, lw, lh, SkyTex.NW, SkyTex.NH, tint(natural, col, Math.min(1f, la)));
 			}
 		}
+		// uzak yildiz kumeleri
+		for (int k = 0; k < 4; k++) {
+			float ccx = (hash(k * 31 + 1) * w + t * 1.2f) % w;
+			float ccy = h * (0.08f + hash(k * 17) * 0.4f);
+			int cnt = (int) (28 * den);
+			for (int i = 0; i < cnt; i++) {
+				float gx = (hash(k * 100 + i * 2) + hash(k * 100 + i * 2 + 1) + hash(k * 100 + i + 500) - 1.5f) * 34f * size;
+				float gy = (hash(k * 200 + i * 3) + hash(k * 200 + i * 3 + 1) - 1f) * 20f * size;
+				float tw2 = 0.5f + 0.5f * (float) Math.sin(t * 1.7f + i * 2.1f + k);
+				fill(c, (int) (ccx + gx), (int) (ccy + gy), (int) (ccx + gx) + 1, (int) (ccy + gy) + 1, a(0xFFFFFFFF, al * (0.35f + 0.5f * tw2)));
+			}
+			glow(c, (int) ccx, (int) ccy, 26, 16, a(0xFFB8C8FF, al * 0.18f));
+		}
+		// hareketli kozmik toz
+		dust(c, w, h, t, col, al * 0.5f, den * 0.8f, size);
 	}
 
 	private static void clouds(DrawContext c, int w, int h, float t, int col, float al, float size) {
