@@ -121,6 +121,46 @@ final class SkyMods {
 		}
 	}
 
+	/** Maskeli doku cizimi: sadece gokyuzu hucrelerinde, birlesik seritler halinde. */
+	private static void tex(DrawContext c, net.minecraft.util.Identifier id, int x, int y, int w, int h, int tw, int th, int color) {
+		if (w < 2 || h < 2 || ((color >>> 24) & 255) < 3) return;
+		var pipe = net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED;
+		if (!masking) {
+			c.drawTexture(pipe, id, x, y, 0f, 0f, w, h, tw, th, tw, th, color);
+			return;
+		}
+		int cy0 = Math.floorDiv(Math.max(0, y), CELL);
+		int cy1 = Math.floorDiv(y + h - 1, CELL);
+		for (int cy = cy0; cy <= cy1; cy++) {
+			int ry0 = Math.max(y, cy * CELL);
+			int ry1 = Math.min(y + h, (cy + 1) * CELL);
+			if (ry1 <= ry0) continue;
+			int cx = Math.floorDiv(Math.max(0, x), CELL);
+			int cxEnd = Math.floorDiv(x + w - 1, CELL);
+			while (cx <= cxEnd) {
+				if (!isSky(cx, cy)) {
+					cx++;
+					continue;
+				}
+				int start = cx;
+				while (cx + 1 <= cxEnd && isSky(cx + 1, cy)) cx++;
+				int sx0 = Math.max(x, start * CELL);
+				int sx1 = Math.min(x + w, (cx + 1) * CELL);
+				cx++;
+				if (sx1 <= sx0) continue;
+				float u = (sx0 - x) * tw / (float) w;
+				float v = (ry0 - y) * th / (float) h;
+				int rw = Math.max(1, Math.round((sx1 - sx0) * tw / (float) w));
+				int rh = Math.max(1, Math.round((ry1 - ry0) * th / (float) h));
+				c.drawTexture(pipe, id, sx0, ry0, u, v, sx1 - sx0, ry1 - ry0, rw, rh, tw, th, color);
+			}
+		}
+	}
+
+	private static void glow(DrawContext c, int cx, int cy, int rw, int rh, int color) {
+		tex(c, SkyTex.GLOW, cx - rw, cy - rh, rw * 2, rh * 2, SkyTex.GL, SkyTex.GL, color);
+	}
+
 	private static float hash(int n) {
 		int x = n * 0x9E3779B1;
 		x ^= x >>> 15;
@@ -137,11 +177,11 @@ final class SkyMods {
 
 	static SkyMod[] createAll() {
 		return new SkyMod[] {
-			new SkyMod(0, "Kara Delik", "Gökyüzünde dönen ışık halkalı ve parçacıklı kara delik.", 4),
+			new SkyMod(0, "Kara Delik", "Gökyüzünde dönen ışık halkalı ve parçacıklı kara delik.", 2),
 			new SkyMod(1, "Aurora", "Dalgalanan renkli ışık katmanları.", 3),
 			new SkyMod(2, "Yıldız Alanı", "Üç katmanlı, derinlik hissi veren yıldızlar.", 5),
-			new SkyMod(3, "Galaksi", "Dönen spiral kollu galaksi.", 2),
-			new SkyMod(4, "Nebula", "Yumuşak renkli gaz bulutları.", 2),
+			new SkyMod(3, "Galaksi", "Dönen spiral kollu galaksi.", 0),
+			new SkyMod(4, "Nebula", "Yumuşak renkli gaz bulutları.", 0),
 			new SkyMod(5, "Meteor Yağmuru", "Çapraz geçen meteorlar.", 4),
 			new SkyMod(6, "Kayan Yıldız", "Ara sıra geçen parlak kayan yıldızlar.", 5),
 			new SkyMod(7, "Kozmik Toz", "Yavaşça süzülen ışıltılı toz zerreleri.", 5),
@@ -197,6 +237,7 @@ final class SkyMods {
 
 		/** Cizim: hem oyun icinde hem onizlemede kullanilir. g = 0..1 dis carpan. */
 		void paint(DrawContext ctx, int w, int h, float g) {
+			if (!SkyTex.ensure()) return;
 			float t = (flag("anim") ? System.currentTimeMillis() % 3_600_000L : 0L) / 1000f * num("speed");
 			int col = color(pick("color"));
 			float al = num("opacity") / 100f * g;
@@ -207,12 +248,12 @@ final class SkyMods {
 				case 0 -> blackHole(ctx, w, h, t, this, col, al, br, size, den);
 				case 1 -> aurora(ctx, w, h, t, col, al * br, den, size);
 				case 2 -> stars(ctx, w, h, t, col, al * br, den, size);
-				case 3 -> galaxy(ctx, w, h, t, col, al * br, den, size);
-				case 4 -> blobs(ctx, w, h, t, col, al * br * 0.35f, den, size, 5, 14);
+				case 3 -> galaxy(ctx, w, h, t, col, al * br, den, size, pick("color") == 0);
+				case 4 -> nebula(ctx, w, h, t, col, al * br, den, size, pick("color") == 0);
 				case 5 -> meteors(ctx, w, h, t, col, al * br, den, size, 1.0f);
 				case 6 -> meteors(ctx, w, h, t, col, al * br, den * 0.25f, size * 1.3f, 2.0f);
 				case 7 -> dust(ctx, w, h, t, col, al * br, den, size);
-				default -> blobs(ctx, w, h, t, col, al * br * 0.22f, den, size, 4, 26);
+				default -> clouds(ctx, w, h, t, col, al * br, size);
 			}
 		}
 	}
@@ -254,23 +295,65 @@ final class SkyMods {
 		}
 	}
 
-	private static void galaxy(DrawContext c, int w, int h, float t, int col, float al, float den, float size) {
-		float cx = w * 0.5f;
-		float cy = h * 0.28f;
-		float rmax = Math.min(w, h) * 0.30f * size;
-		int n = (int) (260 * den);
-		for (int i = 0; i < n; i++) {
-			float k = (i + 1f) / n;
-			float r = rmax * (float) Math.pow(k, 0.7);
-			int arm = i & 1;
-			float ang = r / rmax * 5.2f + arm * 3.14159f + t * 0.12f + (hash(i) - 0.5f) * 0.5f;
-			float x = cx + (float) Math.cos(ang) * r;
-			float y = cy + (float) Math.sin(ang) * r * 0.42f;
-			float core = 1f - k;
-			fill(c, (int) x, (int) y, (int) x + 1 + (core > 0.8f ? 1 : 0), (int) y + 1 + (core > 0.8f ? 1 : 0),
-				a(Theme.lerp(col, 0xFFFFFFFF, core), al * (0.35f + 0.65f * core)));
+	private static int tint(boolean natural, int col, float a) {
+		return natural ? a(0xFFFFFFFF, a) : a(Theme.lerp(0xFFFFFFFF, col, 0.75f), a);
+	}
+
+	private static void nebula(DrawContext c, int w, int h, float t, int col, float al, float den, float size, boolean natural) {
+		int th = (int) (h * 0.75f * size);
+		int tw = (int) (th * 2.1f);
+		tw = Math.max(tw, w);
+		float breathe = 0.85f + 0.15f * (float) Math.sin(t * 0.4f);
+		// uc paralaks katmani: uzak/yavas, orta, yakin/hizli
+		for (int l = 0; l < 3; l++) {
+			float sc = 0.8f + l * 0.25f;
+			int lw = (int) (tw * sc);
+			int lh = (int) (th * sc);
+			int off = (int) ((t * (2.5f + l * 3.5f) + l * 170f) % lw);
+			float la = al * den * breathe * (l == 0 ? 0.55f : (l == 1 ? 0.7f : 0.45f));
+			int y0 = (int) (-lh * 0.12f + l * 6f);
+			for (int k = -1; k <= (w / lw) + 1; k++) {
+				int x0 = k * lw - off;
+				if (x0 > w || x0 + lw < 0) continue;
+				tex(c, SkyTex.NEBULA, x0, y0, lw, lh, SkyTex.NW, SkyTex.NH, tint(natural, col, Math.min(1f, la)));
+			}
 		}
-		disc(c, (int) cx, (int) cy, (int) (rmax * 0.12f), a(0xFFFFFFFF, al * 0.25f), 2);
+	}
+
+	private static void clouds(DrawContext c, int w, int h, float t, int col, float al, float size) {
+		int th = (int) (h * 0.55f * size);
+		int tw = (int) (th * 2.4f);
+		tw = Math.max(tw, w);
+		for (int l = 0; l < 2; l++) {
+			int lw = (int) (tw * (1f + l * 0.35f));
+			int lh = (int) (th * (1f + l * 0.35f));
+			int off = (int) ((t * (3f + l * 5f) + l * 90f) % lw);
+			for (int k = -1; k <= (w / lw) + 1; k++) {
+				int x0 = k * lw - off;
+				if (x0 > w || x0 + lw < 0) continue;
+				tex(c, SkyTex.CLOUD, x0, (int) (h * 0.02f + l * 14), lw, lh, SkyTex.NW, SkyTex.NH,
+					tint(false, col, Math.min(1f, al * (l == 0 ? 0.6f : 0.4f))));
+			}
+		}
+	}
+
+	private static void galaxy(DrawContext c, int w, int h, float t, int col, float al, float den, float size, boolean natural) {
+		int s = (int) (Math.min(w, h) * 0.95f * size);
+		int cx = w / 2;
+		int cy = (int) (h * 0.30f);
+		float pulse = 0.9f + 0.1f * (float) Math.sin(t * 0.5f);
+		glow(c, cx, cy, s / 2, (int) (s * 0.3f), tint(false, col, Math.min(1f, al * 0.35f * pulse)));
+		tex(c, SkyTex.GALAXY, cx - s / 2, cy - s / 2, s, s, SkyTex.GS, SkyTex.GS, tint(natural, col, Math.min(1f, al * pulse)));
+		// uzerine hareketli yildizlar
+		int n = (int) (90 * den);
+		for (int i = 0; i < n; i++) {
+			float ang = hash(i * 3) * 6.2832f + t * 0.05f;
+			float r = (float) Math.pow(hash(i * 5 + 1), 0.6f) * s * 0.45f;
+			int x = (int) (cx + Math.cos(ang) * r);
+			int y = (int) (cy + Math.sin(ang) * r * 0.55f);
+			float tw = 0.5f + 0.5f * (float) Math.sin(t * 2f + i);
+			fill(c, x, y, x + 1, y + 1, a(0xFFFFFFFF, al * tw));
+		}
 	}
 
 	private static void blobs(DrawContext c, int w, int h, float t, int col, float al, float den, float size, int count, int baseR) {
@@ -326,11 +409,15 @@ final class SkyMods {
 		float ringI = m.num("ring") / 100f;
 		float haloI = m.num("halo") / 100f;
 		if (m.flag("showhalo")) {
-			for (int i = 4; i >= 1; i--) {
-				disc(c, (int) cx, (int) cy, (int) (r * (1.6f + i * 0.55f)), a(col, al * br * haloI * 0.05f * (5 - i)), 4);
-			}
+			glow(c, (int) cx, (int) cy, (int) (r * 7.5f), (int) (r * 7.5f), a(col, Math.min(1f, al * br * haloI * 0.55f)));
+			glow(c, (int) cx, (int) cy, (int) (r * 4.2f), (int) (r * 4.2f), a(Theme.lerp(col, col2, 0.5f), Math.min(1f, al * br * haloI * 0.45f)));
 		}
-		int n = (int) (150 * den);
+		if (m.flag("showdisk")) {
+			// ince, genis enerji diski parlamasi (arkadan)
+			glow(c, (int) cx, (int) cy, (int) (r * 6.4f), (int) (r * 1.1f), a(col2, Math.min(1f, al * br * 0.9f)));
+			glow(c, (int) cx, (int) cy, (int) (r * 4.0f), (int) (r * 0.6f), a(0xFFFFFFFF, Math.min(1f, al * br * 0.7f)));
+		}
+		int n = (int) (260 * den);
 		boolean disk = m.flag("showdisk");
 		// arka disk (olay ufkunun arkasinda)
 		if (disk) {
@@ -351,7 +438,11 @@ final class SkyMods {
 			ring(c, cx, cy, r * 1.08f, a(0xFFFFFFFF, al * br * 0.9f * Math.min(1f, ringI)));
 			ring(c, cx, cy, r * 1.2f, a(col, al * br * 0.6f * ringI));
 		}
-		// on disk
+		// on disk: olay ufkunun onunden gecen parlak serit
+		if (disk) {
+			glow(c, (int) cx, (int) (cy + r * 0.45f), (int) (r * 5.4f), (int) (r * 0.55f), a(col2, Math.min(1f, al * br * 0.8f)));
+			glow(c, (int) cx, (int) (cy + r * 0.45f), (int) (r * 3.2f), (int) (r * 0.3f), a(0xFFFFFFFF, Math.min(1f, al * br * 0.6f)));
+		}
 		if (disk) {
 			for (int i = 0; i < n; i++) {
 				float k = hash(i);
