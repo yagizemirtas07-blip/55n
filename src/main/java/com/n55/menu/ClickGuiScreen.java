@@ -48,6 +48,10 @@ public class ClickGuiScreen extends Screen {
 	private int view;
 	private int dscroll;
 	private int dmax;
+	private final java.util.Map<Mod, float[]> anim = new java.util.HashMap<>();
+	private long lastAnim;
+	private long listT;
+	private String lastKey = "";
 	private float ui = 1f;
 	private int vw;
 	private int vh;
@@ -402,6 +406,10 @@ public class ClickGuiScreen extends Screen {
 		return y + 24;
 	}
 
+	private static int x0(int v) {
+		return v;
+	}
+
 	private int listX() {
 		return tab == 0 ? wx + SIDE + 6 : wx + 12;
 	}
@@ -419,6 +427,16 @@ public class ClickGuiScreen extends Screen {
 
 		List<Mod> list = currentList();
 		if (sel == null && !list.isEmpty()) sel = list.get(0);
+		long nowA = System.currentTimeMillis();
+		float dtA = Math.min(0.05f, lastAnim == 0 ? 0.016f : (nowA - lastAnim) / 1000f);
+		lastAnim = nowA;
+		String key = view + ":" + cat + ":" + query;
+		if (!key.equals(lastKey)) {
+			lastKey = key;
+			listT = nowA;
+		}
+		boolean animOn = N55Config.I.animations;
+		float enter = animOn ? Fx.smooth((nowA - listT) * speed() / 220f) : 1f;
 
 		// baslik
 		Ui.text(ctx, textRenderer, Text.literal(currentTitle()).styled(st -> st.withBold(true)), cx, wy + TOP + 12, Ui.TEXT, 1.15f);
@@ -433,15 +451,24 @@ public class ClickGuiScreen extends Screen {
 		for (int i = 0; i < list.size(); i++) {
 			Mod m = list.get(i);
 			int x = cx;
-			int y = vy + i * (CARD_H + GAP) - scroll;
+			float stag = animOn ? Fx.smooth(((nowA - listT) * speed() - i * 25f) / 200f) : 1f;
+			int y = vy + i * (CARD_H + GAP) - scroll + (int) ((1f - Math.min(enter, stag)) * 10f);
 			if (y + CARD_H < vy || y > vy + vh2) continue;
 
 			boolean on = m.enabled();
+			float[] an = anim.computeIfAbsent(m, k -> new float[] {0f, on ? 1f : 0f});
+			float stepA = animOn ? dtA * 9f * speed() : 1f;
+			boolean hovNow = live && my >= vy && my < vy + vh2 && in(x0(cx), y, cw, CARD_H, mx, my);
+			an[0] = hovNow ? Math.min(1f, an[0] + stepA) : Math.max(0f, an[0] - stepA);
+			an[1] = on ? Math.min(1f, an[1] + stepA) : Math.max(0f, an[1] - stepA);
 			boolean isSel = m == sel;
 			boolean inView = my >= vy && my < vy + vh2;
 			boolean hov = live && inView && in(x, y, cw, CARD_H, mx, my);
-			Ui.surface(ctx, x, y, cw, CARD_H, on ? Ui.a(accent, 0x1E) : (hov ? Ui.CARD_HI : Ui.CARD),
-				isSel ? Ui.a(accent, 0xE0) : (on ? Ui.a(accent, 0x70) : (hov ? Ui.a(accent, 0x50) : Ui.LINE)));
+			int base = Theme.lerp(Ui.CARD, Ui.CARD_HI, an[0]);
+			int fillC = Theme.lerp(base, Theme.lerp(Ui.CARD, Ui.a(accent, 0x40) | 0xFF000000 & 0, 0f), 0f);
+			Ui.surface(ctx, x, y, cw, CARD_H, base,
+				isSel ? Ui.a(accent, 0xE0) : Theme.lerp(Theme.lerp(Ui.LINE, Ui.a(accent, 0x50), an[0]), Ui.a(accent, 0x70), an[1]));
+			if (an[1] > 0.01f) Theme.round(ctx, x + 1, y + 1, cw - 2, CARD_H - 2, Ui.a(accent, (int) (0x1E * an[1])));
 			if (on) {
 				ctx.fill(x, y + 4, x + 3, y + CARD_H - 4, accent);
 				Theme.round(ctx, x + 1, y + 1, cw - 2, CARD_H / 2, Ui.a(0xFFFFFF, 0x08));
@@ -453,7 +480,7 @@ public class ClickGuiScreen extends Screen {
 
 			// sag: anahtar + ayar + favori
 			int rx = x + cw - 10;
-			Theme.pill(ctx, rx - 22, y + (CARD_H - 10) / 2, on);
+			Theme.pillT(ctx, rx - 22, y + (CARD_H - 10) / 2, an[1]);
 			rx -= 30;
 			int gx = rx - 16;
 			int gy = y + (CARD_H - 16) / 2;

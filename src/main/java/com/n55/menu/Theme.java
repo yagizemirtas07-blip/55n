@@ -107,6 +107,16 @@ public final class Theme {
 		rect(c, kx, y + 2, 6, 6, on ? accentLight() : Ui.MUTED);
 	}
 
+	/** Animasyonlu anahtar: t 0..1 (kapali..acik). */
+	public static void pillT(DrawContext c, int x, int y, float t) {
+		int w = 22;
+		int h = 10;
+		round(c, x, y, w, h, lerp(Ui.CARD_HI, alpha(accent(), 0x55), t));
+		roundOutline(c, x, y, w, h, lerp(Ui.LINE, accent(), t));
+		int kx = x + 2 + Math.round(t * 12f);
+		rect(c, kx, y + 2, 6, 6, lerp(Ui.MUTED, accentLight(), t));
+	}
+
 	/** Dolu daire (yumusak parlama icin). */
 	public static void disc(DrawContext c, int cx, int cy, int r, int color) {
 		discStep(c, cx, cy, r, color, 2);

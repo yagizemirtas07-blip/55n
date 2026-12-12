@@ -32,5 +32,14 @@
   "key.n55menu.mod.border": "Ekran Çerçevesi toggle",
   "key.n55menu.mod.armorwarn": "Zırh Uyarısı toggle",
   "key.n55menu.mod.freelook": "Freelook toggle",
-  "key.n55menu.freelook": "Freelook"
+  "key.n55menu.freelook": "Freelook",
+  "key.n55menu.mod.sky_blackhole": "Kara Delik toggle",
+  "key.n55menu.mod.sky_aurora": "Aurora toggle",
+  "key.n55menu.mod.sky_stars": "Yıldız Alanı toggle",
+  "key.n55menu.mod.sky_galaxy": "Galaksi toggle",
+  "key.n55menu.mod.sky_nebula": "Nebula toggle",
+  "key.n55menu.mod.sky_meteor": "Meteor Yağmuru toggle",
+  "key.n55menu.mod.sky_shoot": "Kayan Yıldız toggle",
+  "key.n55menu.mod.sky_dust": "Kozmik Toz toggle",
+  "key.n55menu.mod.sky_clouds": "Uzay Bulutları toggle"
 }

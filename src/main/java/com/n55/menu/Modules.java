@@ -59,6 +59,7 @@ final class Modules {
 	static final ToggleSprintMod SPRINT = reg(new ToggleSprintMod());
 	static final ChatTimeMod CHATTIME = reg(new ChatTimeMod());
 	static final MoreMods.ArmorWarnMod ARMORWARN = reg(new MoreMods.ArmorWarnMod());
+	static final SkyMods.SkyMod[] SKY = regSky();
 
 	private Modules() {
 	}
@@ -121,12 +122,21 @@ final class Modules {
 		for (Mod m : ALL) m.tick(mc);
 	}
 
+	private static SkyMods.SkyMod[] regSky() {
+		SkyMods.SkyMod[] all = SkyMods.createAll();
+		for (SkyMods.SkyMod m : all) reg(m);
+		return all;
+	}
+
 	static void renderHud(DrawContext ctx) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.player == null || mc.options.hudHidden) return;
 		if (mc.currentScreen instanceof HudEditScreen) return;
+		for (SkyMods.SkyMod sm : SKY) {
+			if (sm.enabled()) sm.overlay(ctx, mc);
+		}
 		for (Mod m : ALL) {
-			if (!m.enabled()) continue;
+			if (!m.enabled() || m instanceof SkyMods.SkyMod) continue;
 			if (m instanceof HudMod h) h.render(ctx, mc);
 			m.overlay(ctx, mc);
 		}

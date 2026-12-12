@@ -45,6 +45,14 @@ abstract class Win extends Screen {
 
 	abstract void content(DrawContext ctx, int x, int y, int w, int h, int mx, int my);
 
+	void backdrop(DrawContext ctx) {
+		Fx.nebula(ctx, width, height, System.currentTimeMillis(), N55Config.I.nebula);
+	}
+
+	int veil() {
+		return 0xAA;
+	}
+
 	String footer() {
 		return "ESC: geri";
 	}
@@ -98,8 +106,8 @@ abstract class Win extends Screen {
 		super.render(ctx, rmx, rmy, delta);
 		hits.clear();
 		fieldW = 0;
-		Fx.nebula(ctx, width, height, System.currentTimeMillis(), N55Config.I.nebula);
-		ctx.fill(0, 0, width, height, 0xAA070910);
+		backdrop(ctx);
+		if (veil() > 0) ctx.fill(0, 0, width, height, (veil() << 24) | 0x070910);
 		float s = Math.max(0.8f, Math.min(2f, N55Config.I.uiScale));
 		s = Math.max(0.5f, Math.min(s, Math.min(width / (float) (prefW() + 16), height / (float) (prefH() + 16))));
 		eff = s;
