@@ -48,6 +48,7 @@ public final class StaffTracker {
 			+ "ɴᴏᴘꞯʀꜱᴛᴜᴠᴡxʏᴢ";
 
 	private static List<Text> staff = List.of();
+	private static List<Integer> weights = List.of();
 	private static Map<String, Token> tokens = new HashMap<>();
 	private static Map<String, String> lastNames = new HashMap<>();
 	private static int tabCount;
@@ -59,6 +60,26 @@ public final class StaffTracker {
 
 	public static List<Text> get() {
 		return staff;
+	}
+
+	/** staff listesiyle ayni sirada rutbe agirliklari (0 = en ust). */
+	public static List<Integer> weights() {
+		return weights;
+	}
+
+	/** Rutbeye gore renk: Owner kirmizi, Admin turuncu, Mod turkuaz, Helper yesil... */
+	public static int rankColor(int w) {
+		return switch (w) {
+			case 0 -> 0xFFFF5555;
+			case 1 -> 0xFFFFAA00;
+			case 2 -> 0xFFFF77FF;
+			case 3 -> 0xFFFFD34D;
+			case 4 -> 0xFF55E6FF;
+			case 5 -> 0xFFA6F58D;
+			case 6 -> 0xFF55FF55;
+			case 7 -> 0xFFE6E6E6;
+			default -> 0xFF9AA4B8;
+		};
 	}
 
 	public static int tabCount() {
@@ -86,6 +107,7 @@ public final class StaffTracker {
 		ClientPlayNetworkHandler handler = mc.getNetworkHandler();
 		if (handler == null || mc.inGameHud == null) {
 			staff = List.of();
+			weights = List.of();
 			tokens = new HashMap<>();
 			lastNames = new HashMap<>();
 			tabCount = 0;
@@ -165,8 +187,13 @@ public final class StaffTracker {
 		ranked.sort(Comparator.<Object[]>comparingInt(o -> (Integer) o[0])
 			.thenComparing(o -> ((Text) o[1]).getString(), String.CASE_INSENSITIVE_ORDER));
 		List<Text> out = new ArrayList<>();
-		for (Object[] o : ranked) out.add((Text) o[1]);
+		List<Integer> ws = new ArrayList<>();
+		for (Object[] o : ranked) {
+			out.add((Text) o[1]);
+			ws.add((Integer) o[0]);
+		}
 		staff = out;
+		weights = ws;
 		tokens = tk;
 		tabCount = total;
 

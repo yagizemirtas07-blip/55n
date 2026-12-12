@@ -3,6 +3,7 @@ package com.n55.menu;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.DeathScreen;
+import net.minecraft.client.option.Perspective;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
@@ -258,6 +259,61 @@ final class MoreMods {
 			int w = mc.getWindow().getScaledWidth();
 			int x = (w - mc.textRenderer.getWidth(t)) / 2;
 			ctx.drawText(mc.textRenderer, t, x, 40, Theme.alpha(0xFFFF5555, (int) (255 * blink)), true);
+		}
+	}
+
+	/** Kamerayi oyuncunun bakisindan bagimsiz dondurur; yuruyus ve nisan yonu degismez. */
+	static final class FreelookMod extends Mod {
+		private boolean on;
+		private boolean active;
+		private Perspective saved;
+
+		FreelookMod() {
+			super("freelook", "Freelook", Cat.GORSEL,
+				"Tuşa basınca kamerayı oyuncunun yönünden bağımsız döndürür; yürüme ve bakış yönün değişmez.", false);
+			addChoice("mode", "Mod", new String[] {"Basılı tut", "Aç/kapat"}, 0);
+			addNum("sens", "Hassasiyet", 0.2f, 2f, 0.1f, 1f, 1, "x");
+			addNum("pitch", "Dikey sınır", 30, 90, 5, 90, 0, "°");
+			addBool("invert", "Dikeyi ters çevir", false);
+			addBool("third", "3. şahıs kamera", true);
+		}
+
+		@Override
+		void tick(MinecraftClient mc) {
+			boolean want = false;
+			if (mc.player != null && mc.currentScreen == null && enabled() && N55Mod.freelookKey != null) {
+				if (pick("mode") == 1) {
+					while (N55Mod.freelookKey.wasPressed()) on = !on;
+					want = on;
+				} else {
+					want = N55Mod.freelookKey.isPressed();
+				}
+			} else {
+				on = false;
+			}
+			Freelook.sens = num("sens");
+			Freelook.limit = num("pitch");
+			Freelook.invert = flag("invert");
+			if (want && !active) {
+				Freelook.start(mc.player.getYaw(), mc.player.getPitch());
+				if (flag("third")) {
+					saved = mc.options.getPerspective();
+					mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
+				}
+				active = true;
+			} else if (!want && active) {
+				Freelook.stop();
+				if (saved != null) {
+					mc.options.setPerspective(saved);
+					saved = null;
+				}
+				active = false;
+			}
+		}
+
+		@Override
+		void onToggle(boolean enabledNow) {
+			if (!enabledNow) on = false;
 		}
 	}
 }

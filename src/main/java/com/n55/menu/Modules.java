@@ -45,6 +45,7 @@ final class Modules {
 	static final MoreMods.DeathPosHud DEATHPOS = reg(new MoreMods.DeathPosHud());
 	static final MoreMods.FpsGraphHud FPSGRAPH = reg(new MoreMods.FpsGraphHud());
 	// ---- GORSEL ----
+	static final MoreMods.FreelookMod FREELOOK = reg(new MoreMods.FreelookMod());
 	static final MoreMods.ScreenBorderMod BORDER = reg(new MoreMods.ScreenBorderMod());
 	static final CrosshairMod CROSSHAIR = reg(new CrosshairMod());
 	static final ZoomMod ZOOM = reg(new ZoomMod());
@@ -681,6 +682,7 @@ final class Modules {
 		StaffHud() {
 			super("stafflist", "Yetkili Listesi", Cat.YETKILI, "Tab'da görünen yetkilileri otomatik bulup listeler.",
 				true, 5000, 6, false);
+			addBool("rcolor", "Rütbe renkleri", true);
 			opts.add(new Opt.Bool("Rütbeden otomatik bul", () -> N55Config.I.autoKeywords, v -> {
 				N55Config.I.autoKeywords = v;
 				N55Config.save();
@@ -737,9 +739,11 @@ final class Modules {
 				ctx.drawText(tr, "Aktif yetkili yok", 6, y, Theme.GRAY, false);
 				ctx.drawText(tr, emptyHint(), 6, y + LINE, Theme.GRAY, false);
 			} else {
-				for (Text t : list) {
-					Theme.rect(ctx, 5, y + 3, 3, 3, Theme.GREEN);
-					ctx.drawText(tr, t, 12, y, Theme.WHITE, true);
+				List<Integer> ws = StaffTracker.weights();
+				for (int i = 0; i < list.size(); i++) {
+					int col = flag("rcolor") && i < ws.size() ? StaffTracker.rankColor(ws.get(i)) : Theme.GREEN;
+					ctx.fill(4, y + 1, 6, y + LINE - 1, col);
+					ctx.drawText(tr, list.get(i), 11, y, Theme.WHITE, true);
 					y += LINE;
 				}
 			}

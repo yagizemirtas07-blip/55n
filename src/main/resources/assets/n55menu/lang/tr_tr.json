@@ -30,5 +30,7 @@
   "key.n55menu.mod.deathpos": "Ölüm Konumu aç/kapat",
   "key.n55menu.mod.fpsgraph": "FPS Grafiği aç/kapat",
   "key.n55menu.mod.border": "Ekran Çerçevesi aç/kapat",
-  "key.n55menu.mod.armorwarn": "Zırh Uyarısı aç/kapat"
+  "key.n55menu.mod.armorwarn": "Zırh Uyarısı aç/kapat",
+  "key.n55menu.mod.freelook": "Freelook aç/kapat",
+  "key.n55menu.freelook": "Freelook (basılı tut)"
 }

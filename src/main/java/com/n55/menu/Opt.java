@@ -181,4 +181,54 @@ abstract class Opt {
 			if (btn == 0) run.run();
 		}
 	}
+
+	/** Sadece yazi gosteren satir (olcum sonucu gibi). */
+	static final class Info extends Opt {
+		private final Supplier<String> text;
+
+		Info(Supplier<String> text) {
+			super("");
+			this.text = text;
+		}
+
+		@Override
+		int height() {
+			return 12;
+		}
+
+		@Override
+		void draw(DrawContext c, TextRenderer tr, int x, int y, int w, boolean hover) {
+			c.drawText(tr, tr.trimToWidth(text.get(), w), x, y + 2, Theme.GRAY, false);
+		}
+
+		@Override
+		void click(double mx, int x, int w, int btn) {
+		}
+	}
+
+	/** Renk onizleme satiri. */
+	static final class Swatch extends Opt {
+		private final IntSupplier color;
+
+		Swatch(String label, IntSupplier color) {
+			super(label);
+			this.color = color;
+		}
+
+		@Override
+		int height() {
+			return 16;
+		}
+
+		@Override
+		void draw(DrawContext c, TextRenderer tr, int x, int y, int w, boolean hover) {
+			c.drawText(tr, label, x, y + 4, Theme.GRAY, false);
+			Theme.round(c, x + w - 34, y + 2, 34, 11, 0xFF000000 | color.getAsInt());
+			Theme.roundOutline(c, x + w - 34, y + 2, 34, 11, 0x80FFFFFF);
+		}
+
+		@Override
+		void click(double mx, int x, int w, int btn) {
+		}
+	}
 }

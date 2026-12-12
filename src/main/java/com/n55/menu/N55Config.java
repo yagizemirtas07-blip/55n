@@ -33,6 +33,17 @@ public final class N55Config {
 	public boolean nebula = true;
 	public boolean notify = true;
 	public int themeIndex = 0;
+	public int customAccent = 0xFF1E6BFF;
+	public int customSecondary = 0xFF7B3DFF;
+
+	// Menu gorunumu
+	public float uiAlpha = 95f;
+	public float menuScale = 1f;
+	public float panelWidth = 118f;
+	public float winW = 100f;
+	public float winH = 100f;
+	/** Panel gorunumunde sutun konumlari (sutun id -> {x, y}). */
+	public Map<String, int[]> panelPos = new HashMap<>();
 
 	// Modul ayarlari: "modulId" ve "modulId.ayarAnahtari" seklinde
 	public Map<String, Boolean> enabled = new HashMap<>();
@@ -72,6 +83,7 @@ public final class N55Config {
 				if (loaded.nums == null) loaded.nums = new HashMap<>();
 				if (loaded.picks == null) loaded.picks = new HashMap<>();
 				if (loaded.pos == null) loaded.pos = new HashMap<>();
+				if (loaded.panelPos == null) loaded.panelPos = new HashMap<>();
 				I = loaded;
 			}
 		} catch (Exception e) {
@@ -112,6 +124,7 @@ public final class N55Config {
 			if (loaded.nums == null) loaded.nums = new HashMap<>();
 			if (loaded.picks == null) loaded.picks = new HashMap<>();
 			if (loaded.pos == null) loaded.pos = new HashMap<>();
+			if (loaded.panelPos == null) loaded.panelPos = new HashMap<>();
 			I = loaded;
 			save();
 			return true;

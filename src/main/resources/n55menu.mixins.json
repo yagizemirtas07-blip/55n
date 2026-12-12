@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.n55.menu.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["EntityMixin", "CameraMixin"],
+  "injectors": {"defaultRequire": 0}
+}

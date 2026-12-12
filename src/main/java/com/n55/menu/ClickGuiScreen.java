@@ -48,40 +48,14 @@ public class ClickGuiScreen extends Screen {
 		this.intro = playIntro && N55Config.I.introEnabled;
 		this.t0 = System.currentTimeMillis();
 
-		globalOpts.add(new Opt.Bool("Açılış animasyonu", () -> N55Config.I.introEnabled, v -> {
-			N55Config.I.introEnabled = v;
-			N55Config.save();
-		}));
-		globalOpts.add(new Opt.Bool("Nebula arka plan hareketi", () -> N55Config.I.nebula, v -> {
-			N55Config.I.nebula = v;
-			N55Config.save();
-		}));
-		globalOpts.add(new Opt.Bool("Ekran bildirimleri", () -> N55Config.I.notify, v -> {
-			N55Config.I.notify = v;
-			N55Config.save();
-		}));
-		globalOpts.add(new Opt.Choice("Renk teması", Theme.NAMES, () -> N55Config.I.themeIndex, v -> {
-			N55Config.I.themeIndex = v;
-			N55Config.save();
-		}));
-		for (int i = 1; i <= 3; i++) {
-			final int n = i;
-			globalOpts.add(new Opt.Action("Profil " + n + " kaydet", () -> {
-				N55Config.saveProfile(n);
-				Notify.push(Text.literal("Profil " + n + " kaydedildi"));
-			}));
-			globalOpts.add(new Opt.Action("Profil " + n + " yükle", () -> {
-				boolean ok = N55Config.loadProfile(n);
-				Notify.push(Text.literal(ok ? "Profil " + n + " yüklendi" : "Profil " + n + " boş"));
-			}));
-		}
-		globalOpts.add(new Opt.Action("HUD konumlarını sıfırla", () -> N55Config.I.resetPositions()));
-		globalOpts.add(new Opt.Action("Tüm ayarları sıfırla", () -> N55Config.I.resetAll()));
+		globalOpts.addAll(Settings.build());
 	}
 
 	private void layout() {
-		ww = Math.min(width, Math.max(360, Math.min(640, width - 30)));
-		wh = Math.min(height, Math.max(230, Math.min(350, height - 24)));
+		int bw = Math.min(width, Math.max(360, Math.min(640, width - 30)));
+		int bh = Math.min(height, Math.max(230, Math.min(350, height - 24)));
+		ww = Math.min(width, Math.max(360, (int) (bw * N55Config.I.winW / 100f)));
+		wh = Math.min(height, Math.max(230, (int) (bh * N55Config.I.winH / 100f)));
 		wx = (width - ww) / 2;
 		wy = (height - wh) / 2;
 	}
@@ -208,6 +182,7 @@ public class ClickGuiScreen extends Screen {
 					client.setScreen(new HudEditScreen());
 				} else {
 					tab = idx;
+					scroll = 0;
 					openMod = null;
 				}
 			});
@@ -377,16 +352,28 @@ public class ClickGuiScreen extends Screen {
 	private void drawGlobal(DrawContext ctx, int mx, int my) {
 		int cx = wx + SIDE + 10;
 		int cw = Math.min(ww - SIDE - 20, 320);
-		int y = wy + TOP + 12;
+		int vy = wy + TOP + 6;
+		int vh = wh - TOP - 12;
+		int total = 0;
+		for (Opt o : globalOpts) total += o.height() + 15;
+		maxScroll = Math.max(0, total - vh);
+		scroll = Math.max(0, Math.min(scroll, maxScroll));
+		int y = vy - scroll;
+		ctx.enableScissor(wx + 1, vy, wx + ww - 1, vy + vh);
 		for (Opt o : globalOpts) {
 			int h = o.height() + 10;
-			Theme.round(ctx, cx, y, cw, h, 0xAA140E22);
-			Theme.roundOutline(ctx, cx, y, cw, h, 0x30FFFFFF);
-			boolean hov = live && in(cx + 10, y + 5, cw - 20, o.height(), mx, my);
-			o.draw(ctx, textRenderer, cx + 10, y + 5, cw - 20, hov);
-			if (live) hits.add(new Hit(cx + 10, y + 5, cw - 20, o.height(), null, o));
+			if (y + h >= vy && y <= vy + vh) {
+				Theme.round(ctx, cx, y, cw, h, 0xAA140E22);
+				Theme.roundOutline(ctx, cx, y, cw, h, 0x30FFFFFF);
+				boolean hov = live && my >= vy && my < vy + vh && in(cx + 10, y + 5, cw - 20, o.height(), mx, my);
+				o.draw(ctx, textRenderer, cx + 10, y + 5, cw - 20, hov);
+				int y1 = Math.max(y + 5, vy);
+				int y2 = Math.min(y + 5 + o.height(), vy + vh);
+				if (live && y2 > y1) hits.add(new Hit(cx + 10, y1, cw - 20, y2 - y1, null, o));
+			}
 			y += h + 5;
 		}
+		ctx.disableScissor();
 	}
 
 	private List<String> wrap(String s, int w) {
@@ -501,7 +488,7 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		if (tab == 0 && openMod == null) {
+		if ((tab == 0 || tab == 2) && openMod == null) {
 			scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (verticalAmount * 18)));
 			return true;
 		}

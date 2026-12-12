@@ -6,7 +6,7 @@ import net.minecraft.text.Text;
 
 /** 55N tema renkleri ve cizim yardimcilari. Renk presetlerini PRESETS icinde degistirebilirsin. */
 public final class Theme {
-	public static final String[] NAMES = {"55N Mavi", "Nebula", "Cyan", "Kırmızı", "Yeşil"};
+	public static final String[] NAMES = {"55N Mavi", "Nebula", "Cyan", "Kırmızı", "Yeşil", "Özel"};
 
 	/** {ana renk, acik renk, koyu renk, ikincil renk (nebula icin)} */
 	private static final int[][] PRESETS = {
@@ -16,6 +16,9 @@ public final class Theme {
 		{0xFFE5384A, 0xFFFF8A96, 0xFF5A0F1A, 0xFFFF8A2A},
 		{0xFF2FCB6A, 0xFF7DF0A6, 0xFF0C4A26, 0xFF00C8D7}
 	};
+
+	/** Son isim: kullanicinin RGB ile sectigi ozel tema. */
+	public static final int CUSTOM = 5;
 
 	public static final int BG = 0xE60A0F1C;
 	public static final int SLOT_BG = 0x66143A7A;
@@ -29,31 +32,32 @@ public final class Theme {
 	}
 
 	public static int index() {
-		return Math.floorMod(N55Config.I.themeIndex, PRESETS.length);
+		return Math.floorMod(N55Config.I.themeIndex, NAMES.length);
 	}
 
 	public static int accent() {
-		return PRESETS[index()][0];
+		return index() == CUSTOM ? N55Config.I.customAccent : PRESETS[index()][0];
 	}
 
 	public static int accentLight() {
-		return PRESETS[index()][1];
+		return index() == CUSTOM ? lerp(N55Config.I.customAccent, 0xFFFFFFFF, 0.4f) : PRESETS[index()][1];
 	}
 
 	public static int accentDark() {
-		return PRESETS[index()][2];
+		return index() == CUSTOM ? lerp(N55Config.I.customAccent, 0xFF000000, 0.65f) : PRESETS[index()][2];
 	}
 
 	public static int secondary() {
-		return PRESETS[index()][3];
+		return index() == CUSTOM ? N55Config.I.customSecondary : PRESETS[index()][3];
 	}
 
 	public static int presetColor(int i) {
-		return PRESETS[Math.floorMod(i, PRESETS.length)][0];
+		int k = Math.floorMod(i, NAMES.length);
+		return k == CUSTOM ? N55Config.I.customAccent : PRESETS[k][0];
 	}
 
 	public static int count() {
-		return PRESETS.length;
+		return NAMES.length;
 	}
 
 	public static int alpha(int color, int a) {

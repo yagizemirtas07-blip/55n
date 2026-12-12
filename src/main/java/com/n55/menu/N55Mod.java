@@ -17,6 +17,7 @@ public class N55Mod implements ClientModInitializer {
 
 	private static KeyBinding openKey;
 	static KeyBinding zoomKey;
+	static KeyBinding freelookKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -28,6 +29,9 @@ public class N55Mod implements ClientModInitializer {
 			new KeyBinding("key." + ID + ".open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 		zoomKey = KeyBindingHelper.registerKeyBinding(
 			new KeyBinding("key." + ID + ".zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, category));
+
+		freelookKey = KeyBindingHelper.registerKeyBinding(
+			new KeyBinding("key." + ID + ".freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, category));
 
 		// Her modul icin Kontroller menusunden atanabilen (varsayilan bos) ac/kapat tusu
 		java.util.Map<Mod, KeyBinding> modKeys = new java.util.LinkedHashMap<>();
@@ -52,7 +56,10 @@ public class N55Mod implements ClientModInitializer {
 		});
 
 		HudElementRegistry.attachElementAfter(VanillaHudElements.CHAT, Identifier.of(ID, "panels"),
-			(context, tickCounter) -> Modules.renderHud(context));
+			(context, tickCounter) -> {
+				Perf.frame();
+				Modules.renderHud(context);
+			});
 
 		HudElementRegistry.replaceElement(VanillaHudElements.CROSSHAIR, original -> (context, tickCounter) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();

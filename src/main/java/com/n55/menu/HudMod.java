@@ -95,6 +95,8 @@ abstract class HudMod extends Mod {
 /** Satirlardan olusan basit bilgi kutusu. */
 abstract class TextHud extends HudMod {
 	private List<Text> cache = List.of();
+	private int[] cachedSize = {0, 0};
+	private long lastUpdate;
 
 	TextHud(String id, String name, String desc, boolean defaultOn, int x, int y) {
 		super(id, name, Cat.HUD, desc, defaultOn, x, y, true);
@@ -110,11 +112,19 @@ abstract class TextHud extends HudMod {
 
 	@Override
 	int[] size(MinecraftClient mc) {
-		cache = lines(mc);
-		if (cache.isEmpty()) return new int[] {0, 0};
-		int w = 0;
-		for (Text t : cache) w = Math.max(w, mc.textRenderer.getWidth(t));
-		return new int[] {w + 12, cache.size() * 10 + 6};
+		long now = System.currentTimeMillis();
+		if (now - lastUpdate >= 100L) {
+			lastUpdate = now;
+			cache = lines(mc);
+			if (cache.isEmpty()) {
+				cachedSize = new int[] {0, 0};
+			} else {
+				int w = 0;
+				for (Text t : cache) w = Math.max(w, mc.textRenderer.getWidth(t));
+				cachedSize = new int[] {w + 12, cache.size() * 10 + 6};
+			}
+		}
+		return cachedSize;
 	}
 
 	@Override
