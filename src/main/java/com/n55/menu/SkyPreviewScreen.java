@@ -1,10 +1,11 @@
 package com.n55.menu;
 
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.text.Text;
 
 /** Gokyuzu efekti onizlemesi: ayni cizim koduyla, tam parlaklikta, ayarlar canli degisir. */
 public class SkyPreviewScreen extends Win {
-	private final SkyMods.SkyMod mod;
+	private SkyMods.SkyMod mod;
 
 	SkyPreviewScreen(SkyMods.SkyMod mod) {
 		super("55N Gökyüzü Önizleme");
@@ -29,7 +30,7 @@ public class SkyPreviewScreen extends Win {
 
 	@Override
 	int prefW() {
-		return 280;
+		return 330;
 	}
 
 	@Override
@@ -45,6 +46,16 @@ public class SkyPreviewScreen extends Win {
 	private int scroll;
 	private int maxScroll;
 
+	private void step(int d) {
+		for (int i = 0; i < Modules.SKY.length; i++) {
+			if (Modules.SKY[i] == mod) {
+				mod = Modules.SKY[Math.floorMod(i + d, Modules.SKY.length)];
+				scroll = 0;
+				return;
+			}
+		}
+	}
+
 	@Override
 	void scrolled(double v) {
 		scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (v * 20)));
@@ -54,11 +65,33 @@ public class SkyPreviewScreen extends Win {
 	void content(DrawContext ctx, int x, int y, int w, int h, int mx, int my) {
 		boolean on = mod.enabled();
 		int by = y;
-		btn(ctx, x, by, on ? "OYUNDA: AÇIK" : "OYUNDA: KAPALI", mx, my, on, b -> {
-			Modules.toggle(mod);
+		int bx = x;
+		bx = btn(ctx, bx, by, "<", mx, my, false, b -> step(-1));
+		bx = btn(ctx, bx, by, ">", mx, my, false, b -> step(1));
+		bx = btn(ctx, bx, by, on ? "OYUNDA: AÇIK" : "OYUNDA: KAPALI", mx, my, on, b -> Modules.toggle(mod));
+		ctx.drawText(textRenderer, "FPS " + client.getCurrentFps(), x + w - 40, by + 6, Theme.secondary(), false);
+		// renk profilleri
+		int cy = by + 26;
+		int cx = x;
+		String key = mod.id + ".color";
+		for (int i = 0; i < SkyMods.COLORS.length; i++) {
+			final int idx = i;
+			int cc = SkyMods.color(i);
+			boolean sel = N55Config.I.picks.getOrDefault(key, -1) == i;
+			Theme.round(ctx, cx, cy, 14, 14, cc);
+			if (sel) Theme.roundOutline(ctx, cx - 2, cy - 2, 18, 18, Ui.TEXT);
+			hit(cx, cy, 14, 14, b -> {
+				N55Config.I.picks.put(key, idx);
+				N55Config.save();
+			});
+			cx += 20;
+		}
+		btn(ctx, x + w - 70, cy - 3, "SIFIRLA", mx, my, false, b -> {
+			mod.resetSettings();
+			Notify.push(Text.literal(mod.name + " varsayılana döndü"));
 		});
-		int oy0 = by + 26;
-		int viewH = h - 26;
+		int oy0 = by + 50;
+		int viewH = h - 50;
 		int total = 0;
 		for (Opt o : mod.opts) total += o.height() + 6;
 		maxScroll = Math.max(0, total - viewH);
