@@ -40,6 +40,11 @@ final class Settings {
 			N55Config.save();
 		}));
 
+		l.add(new Opt.Choice("Marka", new String[] {"TENGO×ATSQ", "55N"}, () -> N55Config.I.brand, v -> {
+			N55Config.I.brand = v;
+			N55Config.save();
+		}));
+		l.add(new Opt.Num("Animasyon hızı", 0.5f, 2f, 0.1f, 1, "x", () -> N55Config.I.animSpeed, v -> N55Config.I.animSpeed = v));
 		l.add(new Opt.Choice("Tema", Theme.NAMES, () -> N55Config.I.themeIndex, v -> {
 			N55Config.I.themeIndex = v;
 			N55Config.save();

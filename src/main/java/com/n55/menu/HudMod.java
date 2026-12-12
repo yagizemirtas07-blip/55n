@@ -23,7 +23,10 @@ abstract class HudMod extends Mod {
 		this.defX = defX;
 		this.defY = defY;
 		addNum("scale", "Boyut", 0.5f, 2f, 0.1f, 1f, 1, "x");
-		if (bgOpt) addBool("bg", "Arka plan", true);
+		if (bgOpt) {
+			addBool("bg", "Arka plan", true);
+			addNum("opacity", "Arka plan opaklığı", 10, 100, 5, 60, 0, "%");
+		}
 	}
 
 	HudMod(String id, String name, String desc, boolean defaultOn, int defX, int defY, boolean bgOpt) {
@@ -130,7 +133,7 @@ abstract class TextHud extends HudMod {
 	@Override
 	void paint(DrawContext ctx, MinecraftClient mc, int w, int h) {
 		if (flag("bg")) {
-			Theme.round(ctx, 0, 0, w, h, 0x99080A12);
+			Theme.round(ctx, 0, 0, w, h, ((int) (255 * num("opacity") / 100f) << 24) | 0x080A12);
 			Theme.rect(ctx, 0, 2, 2, h - 4, Theme.accent());
 		}
 		for (int i = 0; i < cache.size(); i++) {

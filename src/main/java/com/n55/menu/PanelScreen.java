@@ -118,7 +118,7 @@ public class PanelScreen extends Screen {
 		int vh = (int) (height / s);
 		int mx = (int) (rmx / s);
 		int my = (int) (rmy / s);
-		float open = Fx.smooth((now - t0) / 350f);
+		float open = Fx.smooth((now - t0) * Math.max(0.5f, Math.min(2f, N55Config.I.animSpeed)) / 350f);
 		int accent = Theme.accent();
 		int pa = (int) (0xF4 * Math.max(40f, Math.min(100f, N55Config.I.uiAlpha)) / 100f);
 

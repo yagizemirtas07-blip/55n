@@ -141,52 +141,64 @@ final class Fx {
 		Theme.disc(c, (int) cx, (int) cy, (int) (gr * 0.7f), Theme.alpha(Theme.accent(), (int) (22 * alpha * pulse)));
 		Theme.disc(c, (int) cx, (int) cy, (int) (gr * 0.4f), Theme.alpha(Theme.accentLight(), (int) (26 * alpha * pulse)));
 
-		Text t = Text.literal("55N").styled(s -> s.withBold(true));
-		int tw = tr.getWidth(t);
-		final int layers = 22;
+		boolean tengo = N55Config.I.brand == 0;
+		String[] names = tengo ? new String[] {"TENGO", "\u00d7 ATSQ"} : new String[] {"55N"};
+		float norm = tengo ? 0.62f : 1f;
+		scale *= norm;
+		// kucukken az katman: ayni gorunum, daha az cizim
+		final int layers = scale > 3f ? 18 : 6;
 
-		// Yorunge halkalari (logo etrafinda donen 3D halka hissi)
+		// Yorunge halkalari
 		long ms = System.currentTimeMillis();
-		for (int ri = 0; ri < 2; ri++) {
-			double ph = ms / (ri == 0 ? 900.0 : 1300.0) + ri * 2.0;
-			float rx = scale * 11f;
-			float ry = rx * (0.28f + 0.1f * ri);
-			int rc = Theme.alpha(ri == 0 ? Theme.accentLight() : Theme.secondary(), (int) (150 * alpha));
-			for (int k = 0; k < 72; k++) {
-				double a = k * (Math.PI * 2.0 / 72) + ph;
-				float px = cx + (float) Math.cos(a) * rx;
-				float py = cy + (float) Math.sin(a) * ry * (ri == 0 ? 1f : -1f);
-				boolean frontHalf = Math.sin(a) > 0;
-				if (frontHalf) continue; // on yarisi logonun arkasinda kalsin diye sadece arka yarim cizilir
-				c.fill((int) px, (int) py, (int) px + 1, (int) py + 1, rc);
+		if (scale > 2.5f) {
+			for (int ri = 0; ri < 2; ri++) {
+				double ph = ms / (ri == 0 ? 900.0 : 1300.0) + ri * 2.0;
+				float rx = scale * (tengo ? 17f : 11f);
+				float ry = rx * (0.18f + 0.06f * ri);
+				int rc = Theme.alpha(ri == 0 ? Theme.accentLight() : Theme.secondary(), (int) (150 * alpha));
+				for (int k = 0; k < 64; k++) {
+					double a2 = k * (Math.PI * 2.0 / 64) + ph;
+					if (Math.sin(a2) > 0) continue; // on yarisi logonun arkasinda kalsin
+					float px = cx + (float) Math.cos(a2) * rx;
+					float py = cy + (float) Math.sin(a2) * ry * (ri == 0 ? 1f : -1f);
+					c.fill((int) px, (int) py, (int) px + 1, (int) py + 1, rc);
+				}
 			}
 		}
 		float cos = (float) Math.cos(angle);
 		float sin = (float) Math.sin(angle);
 		float cs = Math.abs(cos) < 0.03f ? (cos < 0f ? -0.03f : 0.03f) : cos;
 		boolean front = cos >= 0f;
-		float depth = 0.45f;
+		float depth = 0.45f * (18f / layers);
 		int a255 = Math.max(8, Math.min(255, (int) (255 * alpha)));
 
 		var m = c.getMatrices();
-		for (int n = 0; n <= layers; n++) {
-			int i = front ? n : layers - n; // 0 = arka, layers = on
-			float z = (i - layers / 2f) * depth;
-			float k = i / (float) layers;
-			boolean top = front ? i == layers : i == 0;
-			int color;
-			if (top) {
-				color = Theme.lerp(Theme.accentLight(), 0xFFFFFFFF, 0.6f);
-			} else {
-				color = Theme.lerp(Theme.accentDark(), Theme.accent(), front ? k : 1f - k);
-			}
-			color = Theme.alpha(color, a255);
+		for (int li = 0; li < names.length; li++) {
+			Text t = Text.literal(names[li]).styled(s -> s.withBold(true));
+			int tw = tr.getWidth(t);
+			float ls = li == 0 ? 1f : 0.82f;
+			float dy = names.length == 1 ? 0f : (li == 0 ? -5.5f : 6f);
+			for (int n = 0; n <= layers; n++) {
+				int i = front ? n : layers - n; // 0 = arka, layers = on
+				float z = (i - layers / 2f) * depth;
+				float k = i / (float) layers;
+				boolean top = front ? i == layers : i == 0;
+				int color;
+				if (top) {
+					color = li == 0 ? Theme.lerp(Theme.accentLight(), 0xFFFFFFFF, 0.6f)
+						: Theme.lerp(Theme.secondary(), 0xFFFFFFFF, 0.55f);
+				} else {
+					int hi = li == 0 ? Theme.accent() : Theme.secondary();
+					color = Theme.lerp(Theme.accentDark(), hi, front ? k : 1f - k);
+				}
+				color = Theme.alpha(color, a255);
 
-			m.pushMatrix();
-			m.translate(cx + z * sin * scale, cy - z * 0.15f * scale);
-			m.scale(scale * cs, scale);
-			c.drawText(tr, t, -tw / 2, -4, color, false);
-			m.popMatrix();
+				m.pushMatrix();
+				m.translate(cx + z * sin * scale, cy - z * 0.15f * scale + dy * scale);
+				m.scale(scale * cs * ls, scale * ls);
+				c.drawText(tr, t, -tw / 2, -4, color, false);
+				m.popMatrix();
+			}
 		}
 	}
 }

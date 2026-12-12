@@ -13,7 +13,8 @@ import java.util.function.IntConsumer;
 
 /** 55N ana menusu: ust sekmeler, sol kategoriler, arama, iki sutun modul kartlari, nebula arka plan. */
 public class ClickGuiScreen extends Screen {
-	private static final float INTRO_MS = 2500f;
+	private static final float HOLD = 1400f;
+	private static final float INTRO_END = 2650f;
 	private static final int SIDE = 94;
 	private static final int TOP = 32;
 	private static final int CARD_H = 28;
@@ -24,6 +25,9 @@ public class ClickGuiScreen extends Screen {
 	private record Hit(int x, int y, int w, int h, IntConsumer click, Opt opt) {
 	}
 
+	private long clickT;
+	private float effClick;
+	private float a0;
 	private final boolean intro;
 	private long t0;
 	private final List<Hit> hits = new ArrayList<>();
@@ -74,8 +78,18 @@ public class ClickGuiScreen extends Screen {
 		addSelectableChild(search);
 	}
 
+	private static float speed() {
+		return Math.max(0.5f, Math.min(2f, N55Config.I.animSpeed));
+	}
+
+	/** Giris zaman cizelgesi: tiklayana kadar HOLD'da bekler, sonra gecis oynar. */
+	private float eff(long now) {
+		if (clickT == 0L) return Math.min((now - t0) * speed(), HOLD);
+		return Math.min(effClick + (now - clickT) * speed(), INTRO_END + 100f);
+	}
+
 	private boolean introRunning() {
-		return intro && System.currentTimeMillis() - t0 < INTRO_MS;
+		return intro && (clickT == 0L || eff(System.currentTimeMillis()) < INTRO_END);
 	}
 
 	private void hit(int x, int y, int w, int h, IntConsumer c) {
@@ -99,8 +113,9 @@ public class ClickGuiScreen extends Screen {
 		hits.clear();
 
 		long now = System.currentTimeMillis();
-		float e = intro ? (float) (now - t0) : INTRO_MS + 5000f;
-		boolean running = intro && e < INTRO_MS;
+		float sp = speed();
+		float e = intro ? eff(now) : INTRO_END + 5000f;
+		boolean running = intro && (clickT == 0L || e < INTRO_END);
 		live = !running;
 		search.visible = !running && tab == 0 && openMod == null;
 
@@ -109,13 +124,13 @@ public class ClickGuiScreen extends Screen {
 		float cxC = width / 2f;
 		float cyC = height / 2f;
 		if (running) {
-			float starA = 1f - Fx.smooth((e - 1300f) / 700f);
-			Fx.stars(ctx, width, height, cxC, cyC, e / 1000f, starA);
+			float starA = clickT == 0L ? 1f : 1f - Fx.smooth((e - HOLD) / 700f);
+			Fx.stars(ctx, width, height, cxC, cyC, (now - t0) / 1000f * sp, starA);
 			Fx.shock(ctx, cxC, cyC, e, width, height);
 		}
 
 		// pencere: logo ucarken yumusakca buyuyerek acilir
-		float slide = Fx.smooth((e - 1350f) / 900f);
+		float slide = Fx.smooth((e - (HOLD + 50f)) / 900f);
 		if (slide > 0f) {
 			float sc = Fx.lerp(0.86f, 1f, Fx.easeOutQuint(slide));
 			var m = ctx.getMatrices();
@@ -129,21 +144,34 @@ public class ClickGuiScreen extends Screen {
 			m.popMatrix();
 		}
 
-		// logo: buyuyerek belirir, yavasca durur, sonra tek akista sol uste suzulur
-		float fly = Fx.smooth((e - 1000f) / 1100f);
-		float lx = Fx.lerp(cxC, wx + 30, fly);
-		float ly = Fx.lerp(cyC, wy + 16, fly);
+		// logo: buyuyerek belirir, kendi etrafinda doner, tiklaninca sol uste suzulur
+		float fly = Fx.smooth((e - HOLD) / 1100f);
+		float lx = Fx.lerp(cxC, wx + 32, fly);
+		float ly = Fx.lerp(cyC - 8f, wy + 16, fly);
 		float grow = Fx.easeOutBack(Fx.clamp01(e / 800f));
 		float scale = Fx.lerp(7f, 1.5f, fly) * grow;
-		float spinP = Fx.clamp01(e / 1400f);
-		float spin = -(float) (Math.PI * 3.0) * (1f - Fx.easeOutQuint(spinP));
-		float swayAmp = running ? Fx.smooth((e - 900f) / 700f) : 1f;
-		float sway = 0.45f * (float) Math.sin(now / 800.0) * swayAmp;
-		Fx.logo(ctx, textRenderer, lx, ly, scale, spin + sway, 1f);
+		float tau = (float) (Math.PI * 2.0);
+		float angle;
+		if (e < HOLD) {
+			angle = -(float) (Math.PI * 3.0) * (1f - Fx.easeOutQuint(e / HOLD));
+		} else if (clickT == 0L) {
+			angle = ((now - t0) * sp - HOLD) / 3200f * tau;
+		} else {
+			float target = a0 + (a0 % tau < 0.05f ? 0f : tau - a0 % tau);
+			angle = Fx.lerp(a0, target, Fx.smooth((now - clickT) * sp / 800f));
+		}
+		float swayAmp = running ? (clickT == 0L ? 0f : Fx.smooth((e - 1900f) / 700f)) : 1f;
+		float sway = 0.4f * (float) Math.sin(now / 800.0) * swayAmp;
+		Fx.logo(ctx, textRenderer, lx, ly, scale, angle + sway, 1f);
 
-		if (running) {
-			String s = "Atlamak için tıkla";
-			ctx.drawText(textRenderer, s, (width - textRenderer.getWidth(s)) / 2, height - 14, Theme.GRAY, false);
+		if (running && clickT == 0L && e >= HOLD * 0.6f) {
+			float a = Fx.smooth((e - HOLD * 0.6f) / (HOLD * 0.4f));
+			float pulse = 0.6f + 0.4f * (float) Math.sin(now / 380.0);
+			Text s = Text.literal("GEÇMEK İÇİN TIKLA").styled(st -> st.withBold(true));
+			int ty = (int) (cyC + 62f);
+			ctx.drawText(textRenderer, s, (width - textRenderer.getWidth(s)) / 2, ty,
+				Theme.alpha(Theme.WHITE, (int) (255 * a * pulse)), false);
+			ctx.fill(width / 2 - 36, ty + 12, width / 2 + 36, ty + 13, Theme.alpha(Theme.accent(), (int) (200 * a * pulse)));
 		}
 	}
 
@@ -447,7 +475,17 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseClicked(Click click, boolean doubled) {
 		if (introRunning()) {
-			t0 = System.currentTimeMillis() - (long) INTRO_MS - 50L;
+			long now = System.currentTimeMillis();
+			if (clickT == 0L) {
+				float sp = speed();
+				effClick = Math.min((now - t0) * sp, HOLD);
+				float ang = ((now - t0) * sp - HOLD) / 3200f * (float) (Math.PI * 2.0);
+				a0 = ang > 0f ? ang : 0f;
+				clickT = now;
+			} else {
+				effClick = INTRO_END;
+				clickT = now;
+			}
 			return true;
 		}
 		double mx = click.x();

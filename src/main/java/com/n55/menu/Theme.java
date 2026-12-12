@@ -132,7 +132,8 @@ public final class Theme {
 
 	public static Text brand() {
 		int rgb = accentLight() & 0xFFFFFF;
-		return Text.literal("55N").styled(s -> s.withColor(rgb).withBold(true));
+		String t = N55Config.I.brand == 0 ? "T\u00d7A" : "55N";
+		return Text.literal(t).styled(s -> s.withColor(rgb).withBold(true));
 	}
 
 	/** Baslikli panel govdesi (0,0 noktasindan baslar, matris ile konumlandirilir). */

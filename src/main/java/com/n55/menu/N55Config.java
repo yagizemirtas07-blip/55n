@@ -38,6 +38,9 @@ public final class N55Config {
 
 	// Menu gorunumu
 	public float uiAlpha = 95f;
+	public float animSpeed = 1f;
+	/** 0 = TENGO x ATSQ, 1 = 55N */
+	public int brand = 0;
 	public float menuScale = 1f;
 	public float panelWidth = 118f;
 	public float winW = 100f;
