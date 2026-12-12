@@ -6,11 +6,11 @@ import net.minecraft.text.Text;
 
 /** 55N tema renkleri ve cizim yardimcilari. Renk presetlerini PRESETS icinde degistirebilirsin. */
 public final class Theme {
-	public static final String[] NAMES = {"55N Mavi", "Nebula", "Cyan", "Kırmızı", "Yeşil", "Özel"};
+	public static final String[] NAMES = {"TENGO × ATSQ", "Nebula", "Cyan", "Kırmızı", "Yeşil", "Özel"};
 
 	/** {ana renk, acik renk, koyu renk, ikincil renk (nebula icin)} */
 	private static final int[][] PRESETS = {
-		{0xFF1E6BFF, 0xFF5CA0FF, 0xFF0B2A6B, 0xFF7B3DFF},
+		{0xFF2F7BFF, 0xFF6BA8FF, 0xFF0B2A6B, 0xFFFFA23D},
 		{0xFFFF5FB8, 0xFFFF9AD5, 0xFF5A1244, 0xFF7A3DFF},
 		{0xFF00C8D7, 0xFF6BEBF5, 0xFF04424A, 0xFF1E6BFF},
 		{0xFFE5384A, 0xFFFF8A96, 0xFF5A0F1A, 0xFFFF8A2A},

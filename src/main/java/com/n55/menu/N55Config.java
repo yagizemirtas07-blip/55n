@@ -39,6 +39,11 @@ public final class N55Config {
 	// Menu gorunumu
 	public float uiAlpha = 95f;
 	public float animSpeed = 1f;
+	/** Menu olcegi (yazi okunabilirligi) ve panel sutun genisligi. */
+	public float uiScale = 1.25f;
+	public float colW = 150f;
+	/** Kayitli temalar: "ad\tana\tikincil" */
+	public List<String> themes = new ArrayList<>();
 	public boolean animations = true;
 	public List<String> collapsed = new ArrayList<>();
 	public float notifyTime = 3.5f;
@@ -96,6 +101,8 @@ public final class N55Config {
 				if (loaded.picks == null) loaded.picks = new HashMap<>();
 				if (loaded.pos == null) loaded.pos = new HashMap<>();
 				if (loaded.panelPos == null) loaded.panelPos = new HashMap<>();
+			if (loaded.themes == null) loaded.themes = new ArrayList<>();
+				if (loaded.themes == null) loaded.themes = new ArrayList<>();
 			if (loaded.collapsed == null) loaded.collapsed = new ArrayList<>();
 				if (loaded.collapsed == null) loaded.collapsed = new ArrayList<>();
 			if (loaded.favorites == null) loaded.favorites = new ArrayList<>();
@@ -150,6 +157,114 @@ public final class N55Config {
 			return true;
 		} catch (Exception e) {
 			System.err.println("[55N Menu] Profil okunamadi: " + e);
+			return false;
+		}
+	}
+
+	// ------------------------------------------------ isimli profiller
+
+	private static String safe(String n) {
+		String s = n == null ? "" : n.trim().replaceAll("[^\\p{L}\\p{N}._-]", "_");
+		return s.isEmpty() ? "profil" : s;
+	}
+
+	private static Path pf(String name) {
+		return FILE.resolveSibling("n55menu-p-" + safe(name) + ".json");
+	}
+
+	private static void normalize(N55Config c) {
+		if (c.staffNames == null) c.staffNames = new ArrayList<>();
+		if (c.staffRanks == null) c.staffRanks = new ArrayList<>();
+		if (c.staffKeywords == null) c.staffKeywords = new ArrayList<>();
+		if (c.enabled == null) c.enabled = new HashMap<>();
+		if (c.flags == null) c.flags = new HashMap<>();
+		if (c.nums == null) c.nums = new HashMap<>();
+		if (c.picks == null) c.picks = new HashMap<>();
+		if (c.pos == null) c.pos = new HashMap<>();
+		if (c.panelPos == null) c.panelPos = new HashMap<>();
+		if (c.collapsed == null) c.collapsed = new ArrayList<>();
+		if (c.themes == null) c.themes = new ArrayList<>();
+		if (c.favorites == null) c.favorites = new ArrayList<>();
+		if (c.recent == null) c.recent = new ArrayList<>();
+		if (c.savedThemes == null || c.savedThemes.length < 6) c.savedThemes = new int[6];
+	}
+
+	public static List<String> listProfiles() {
+		List<String> out = new ArrayList<>();
+		try (var st = Files.list(FILE.getParent())) {
+			st.map(p -> p.getFileName().toString())
+				.filter(n -> n.startsWith("n55menu-p-") && n.endsWith(".json"))
+				.forEach(n -> out.add(n.substring(10, n.length() - 5)));
+		} catch (IOException | RuntimeException e) {
+			System.err.println("[55N Menu] Profil listesi okunamadi: " + e);
+		}
+		java.util.Collections.sort(out);
+		return out;
+	}
+
+	public static boolean saveProfileNamed(String name) {
+		try (Writer w = Files.newBufferedWriter(pf(name), StandardCharsets.UTF_8)) {
+			GSON.toJson(I, w);
+			return true;
+		} catch (IOException e) {
+			System.err.println("[55N Menu] Profil yazilamadi: " + e);
+			return false;
+		}
+	}
+
+	/** Profili yukler; bozuk dosyada mevcut ayarlara dokunmaz. */
+	public static boolean loadProfileNamed(String name) {
+		Path p = pf(name);
+		if (!Files.exists(p)) return false;
+		try (Reader r = Files.newBufferedReader(p, StandardCharsets.UTF_8)) {
+			N55Config loaded = GSON.fromJson(r, N55Config.class);
+			if (loaded == null) return false;
+			normalize(loaded);
+			I = loaded;
+			save();
+			return true;
+		} catch (Exception e) {
+			System.err.println("[55N Menu] Profil okunamadi: " + e);
+			return false;
+		}
+	}
+
+	public static boolean deleteProfileNamed(String name) {
+		try {
+			return Files.deleteIfExists(pf(name));
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	public static String copyProfileNamed(String name) {
+		String base = safe(name) + "-kopya";
+		String target = base;
+		int i = 2;
+		while (Files.exists(pf(target))) target = base + i++;
+		try {
+			Files.copy(pf(name), pf(target));
+			return target;
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	public static String exportJson() {
+		return new com.google.gson.Gson().toJson(I);
+	}
+
+	/** Panodan gelen JSON'u profil olarak kaydeder (mevcut ayarlari degistirmez). */
+	public static boolean importProfile(String name, String json) {
+		try {
+			N55Config c = new com.google.gson.Gson().fromJson(json, N55Config.class);
+			if (c == null) return false;
+			normalize(c);
+			try (Writer w = Files.newBufferedWriter(pf(name), StandardCharsets.UTF_8)) {
+				GSON.toJson(c, w);
+			}
+			return true;
+		} catch (Exception e) {
 			return false;
 		}
 	}

@@ -50,6 +50,46 @@ final class Ui {
 		};
 	}
 
+	/** Olceklenmis yazi (basliklar icin). */
+	static void text(DrawContext c, TextRenderer tr, Text t, int x, int y, int color, float scale) {
+		var m = c.getMatrices();
+		m.pushMatrix();
+		m.translate(x, y);
+		m.scale(scale, scale);
+		c.drawText(tr, t, 0, 0, color, false);
+		m.popMatrix();
+	}
+
+	/** Kucuk renkli etiket (sayac gibi). Genisligini dondurur. */
+	static int badge(DrawContext c, TextRenderer tr, int rightX, int y, String label, int color) {
+		int w = tr.getWidth(label) + 8;
+		int x = rightX - w;
+		Theme.round(c, x, y, w, 12, a(color, 0x26));
+		Theme.roundOutline(c, x, y, w, 12, a(color, 0x70));
+		c.drawText(tr, label, x + 4, y + 2, a(color, 0xFF), false);
+		return w;
+	}
+
+	/** Marka yazisi: TENGO beyaz, x ikincil renk, ATSQ vurgu rengi. */
+	static MutableText brandText() {
+		return Text.literal("TENGO").styled(s -> s.withBold(true).withColor(0xE9ECF3))
+			.append(Text.literal(" \u00d7 ").styled(s -> s.withColor(Theme.secondary() & 0xFFFFFF)))
+			.append(Text.literal("ATSQ").styled(s -> s.withBold(true).withColor(Theme.accentLight() & 0xFFFFFF)));
+	}
+
+	/** Bolum basligi: kucuk, soluk, altinda ince cizgi. */
+	static void section(DrawContext c, TextRenderer tr, int x, int y, int w, String label) {
+		c.drawText(tr, label, x, y, DIM, false);
+		c.fill(x + tr.getWidth(label) + 5, y + 4, x + w, y + 5, LINE);
+	}
+
+	/** Logo isareti: iki kesisen kare (vurgu + ikincil). */
+	static void mark(DrawContext c, int x, int y) {
+		Theme.rect(c, x, y + 2, 9, 9, a(Theme.secondary(), 0xD0));
+		Theme.rect(c, x + 4, y, 9, 9, Theme.accent());
+		Theme.rect(c, x + 4, y + 2, 5, 7, 0xFF0B0D12);
+	}
+
 	/** Yuzey: ince cerceveli, koseleri 1 piksel kesik. */
 	static void surface(DrawContext c, int x, int y, int w, int h, int fill, int line) {
 		Theme.round(c, x, y, w, h, fill);
@@ -58,8 +98,10 @@ final class Ui {
 
 	/** Sutun/pencere govdesi: hafif dis golge + yuzey. */
 	static void window(DrawContext c, int x, int y, int w, int h, int fill, int line) {
+		Theme.round(c, x + 1, y + 4, w, h, 0x38000000);
 		Theme.round(c, x - 1, y - 1, w + 2, h + 2, 0x44000000);
 		surface(c, x, y, w, h, fill, line);
+		c.fill(x + 1, y + 1, x + w - 1, y + 2, 0x10FFFFFF);
 	}
 
 	/** 8x8 ikonlar: 0 HUD, 1 gorsel, 2 yetkili, 3 yardimci, 4 favori, 5 son, 6 ayarlar. */
@@ -116,17 +158,16 @@ final class Ui {
 		c.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + (h - 8) / 2 + 1, active ? TEXT : (hover ? TEXT : MUTED), false);
 	}
 
-	/** Ustte ince bir cizgi, solda marka, sagda bilgi: ekranin altindaki durum cubugu. */
+	/** Alt bilgi cubugu: solda marka + surum, ortada ipucu, sagda canli bilgi. */
 	static void statusBar(DrawContext c, TextRenderer tr, int x, int y, int w, int h, int activeMods) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		c.fill(x, y, x + w, y + h, SURFACE);
 		c.fill(x, y, x + w, y + 1, LINE);
-		MutableText brand = Text.literal("TENGO").styled(s -> s.withBold(true).withColor(0xE9ECF3))
-			.append(Text.literal(" × ").styled(s -> s.withColor(Theme.accent() & 0xFFFFFF)))
-			.append(Text.literal("ATSQ").styled(s -> s.withBold(true).withColor(Theme.accentLight() & 0xFFFFFF)));
 		int ty = y + (h - 8) / 2 + 1;
-		c.drawText(tr, brand, x + 8, ty, TEXT, false);
-		c.drawText(tr, "v" + VERSION, x + 12 + tr.getWidth(brand), ty, DIM, false);
+		mark(c, x + 8, y + (h - 11) / 2 - 1);
+		MutableText brand = brandText();
+		c.drawText(tr, brand, x + 26, ty, TEXT, false);
+		c.drawText(tr, "v" + VERSION, x + 30 + tr.getWidth(brand), ty, DIM, false);
 
 		String ping = "-";
 		var handler = mc.getNetworkHandler();
@@ -135,6 +176,13 @@ final class Ui {
 			if (e != null) ping = e.getLatency() + " ms";
 		}
 		String info = "FPS " + mc.getCurrentFps() + "   PING " + ping + "   " + activeMods + "/" + Modules.ALL.size() + " aktif";
-		c.drawText(tr, info, x + w - 8 - tr.getWidth(info), ty, MUTED, false);
+		int iw = tr.getWidth(info);
+		c.drawText(tr, info, x + w - 8 - iw, ty, MUTED, false);
+
+		String hint = "Sol tık aç/kapat  ·  Sağ tık ayarlar  ·  Orta tık favori";
+		int hx = x + 40 + tr.getWidth(brand) + tr.getWidth("v" + VERSION);
+		if (hx + tr.getWidth(hint) < x + w - iw - 20) {
+			c.drawText(tr, hint, hx + 10, ty, DIM, false);
+		}
 	}
 }

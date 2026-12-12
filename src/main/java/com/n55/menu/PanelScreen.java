@@ -20,12 +20,12 @@ import java.util.function.IntConsumer;
  * Tum cizim Ui tasarim sistemi uzerinden yapilir.
  */
 public class PanelScreen extends Screen {
-	private static final int TOP = 22;
-	private static final int BOT = 16;
-	private static final int HEAD = 20;
-	private static final int ROW = 17;
+	private static final int TOP = 32;
+	private static final int BOT = 20;
+	private static final int HEAD = 28;
+	private static final int ROW = 24;
 	private static final int GAP = 8;
-	private static final int SETTINGS_W = 160;
+	private static final int SETTINGS_W = 190;
 	private static final Locale TR = Locale.forLanguageTag("tr");
 
 	private record Hit(int x, int y, int w, int h, IntConsumer click, Opt opt) {
@@ -66,7 +66,7 @@ public class PanelScreen extends Screen {
 	}
 
 	private float scale() {
-		return Math.max(0.7f, Math.min(1.5f, N55Config.I.menuScale));
+		return Math.max(0.8f, Math.min(2f, N55Config.I.uiScale));
 	}
 
 	private static float speed() {
@@ -108,6 +108,7 @@ public class PanelScreen extends Screen {
 	private List<Opt> optsOf(Mod m) {
 		return optCache.computeIfAbsent(m, mod -> {
 			List<Opt> l = new ArrayList<>(mod.opts);
+			l.add(new Opt.Action("Tuş ata (Tuşlar ekranı)", () -> client.setScreen(new KeybindScreen())));
 			l.add(new Opt.Action("Ayarları sıfırla", () -> {
 				mod.resetSettings();
 				Notify.push(Text.literal(mod.name + " ayarları sıfırlandı"));
@@ -130,7 +131,7 @@ public class PanelScreen extends Screen {
 	}
 
 	private List<Col> columns() {
-		int pw = (int) Math.max(104f, Math.min(170f, N55Config.I.panelWidth));
+		int pw = (int) Math.max(120f, Math.min(200f, N55Config.I.colW));
 		List<Col> cols = new ArrayList<>();
 		boolean plain = query.isEmpty() && !onlyActive;
 		if (plain) {
@@ -282,19 +283,19 @@ public class PanelScreen extends Screen {
 			Ui.window(ctx, x, dy, c.w(), h, Ui.PANEL, Ui.LINE);
 			// baslik
 			Theme.round(ctx, x + 1, dy + 1, c.w() - 2, HEAD - 1, Ui.CARD);
-			ctx.fill(x + 1, dy, x + c.w() - 1, dy + 2, c.color());
-			Ui.icon(ctx, c.icon(), x + 7, dy + 6, c.color());
-			ctx.drawText(textRenderer, Text.literal(c.title()).styled(st -> st.withBold(true)), x + 19, dy + 7, Ui.TEXT, false);
-			String right;
+			Theme.round(ctx, x + 1, dy + 1, c.w() - 2, HEAD - 1, Ui.a(c.color(), 0x1C));
+			ctx.fill(x + 1, dy, x + c.w() - 1, dy + 3, c.color());
+			Theme.round(ctx, x + 6, dy + 7, 16, 16, Ui.a(c.color(), 0x30));
+			Ui.icon(ctx, c.icon(), x + 10, dy + 11, c.color());
+			Ui.text(ctx, textRenderer, Text.literal(c.title()).styled(st -> st.withBold(true)), x + 28, dy + 9, Ui.TEXT, 1.1f);
+			int rightEdge = x + c.w() - 8;
+			ctx.drawText(textRenderer, collapsed ? "+" : "-", rightEdge - 4, dy + 10, Ui.MUTED, false);
+			rightEdge -= 14;
 			if (c.mods() != null) {
 				int on = 0;
 				for (Mod md : c.mods()) if (md.enabled()) on++;
-				right = on + "/" + c.mods().size();
-			} else {
-				right = "";
+				Ui.badge(ctx, textRenderer, rightEdge, dy + 8, on + "/" + c.mods().size(), c.color());
 			}
-			ctx.drawText(textRenderer, right, x + c.w() - 18 - textRenderer.getWidth(right), dy + 7, Ui.DIM, false);
-			ctx.drawText(textRenderer, collapsed ? "+" : "-", x + c.w() - 12, dy + 7, Ui.MUTED, false);
 			final String id = c.id();
 			final int hx = x;
 			final int hy = dy;
@@ -320,31 +321,42 @@ public class PanelScreen extends Screen {
 							boolean hov = dragCol == null && in(x + 3, ry, c.w() - 6, ROW - 1, mx, my);
 							int rx = x + 3;
 							int rw = c.w() - 6;
+							int rh = ROW - 2;
+							int ccol = c.color();
 							if (isOn) {
-								Theme.round(ctx, rx, ry, rw, ROW - 1, Ui.a(accent, 0x26));
-								ctx.fill(rx, ry + 2, rx + 2, ry + ROW - 3, accent);
+								Theme.round(ctx, rx, ry, rw, rh, Ui.a(accent, 0x2C));
+								Theme.round(ctx, rx, ry, rw, rh / 2, Ui.a(0xFFFFFF, 0x0A));
+								ctx.fill(rx, ry + 3, rx + 3, ry + rh - 3, accent);
 							} else if (hov) {
-								Theme.round(ctx, rx, ry, rw, ROW - 1, Ui.CARD_HI);
+								Theme.round(ctx, rx, ry, rw, rh, Ui.CARD_HI);
+							} else {
+								Theme.round(ctx, rx, ry, rw, rh, Ui.a(Ui.CARD, 0x80));
 							}
-							ctx.drawText(textRenderer, textRenderer.trimToWidth(md.name, rw - 44), rx + 8, ry + 4,
-								isOn ? Ui.TEXT : (hov ? Ui.TEXT : Ui.MUTED), false);
+							// modul simgesi: kategori renginde monogram karosu
+							Theme.round(ctx, rx + 6, ry + 3, 16, rh - 6, Ui.a(ccol, isOn ? 0x50 : 0x22));
+							String mono = md.name.isEmpty() ? "?" : md.name.substring(0, 1).toUpperCase(TR);
+							ctx.drawText(textRenderer, mono, rx + 14 - textRenderer.getWidth(mono) / 2, ry + (rh - 8) / 2 + 1,
+								isOn ? 0xFFFFFFFF : Ui.a(ccol, 0xFF), false);
 							String kh = keyHints.getOrDefault(md, "");
-							int rxEnd = rx + rw - 5;
-							if (md == expanded) {
-								ctx.drawText(textRenderer, "v", rxEnd - 5, ry + 4, Ui.MUTED, false);
-							} else if (hov || !md.opts.isEmpty()) {
-								ctx.drawText(textRenderer, ">", rxEnd - 5, ry + 4, hov ? Ui.MUTED : Ui.DIM, false);
-							}
-							rxEnd -= 12;
-							if (N55Config.I.favorites.contains(md.id)) {
-								Ui.icon(ctx, 4, rxEnd - 8, ry + 4, 0xFFFFD34D);
+							int rxEnd = rx + rw - 6;
+							Theme.pill(ctx, rxEnd - 22, ry + (rh - 10) / 2, isOn);
+							rxEnd -= 28;
+							if (!md.opts.isEmpty()) {
+								ctx.drawText(textRenderer, md == expanded ? "v" : ">", rxEnd - 5, ry + (rh - 8) / 2 + 1, hov ? Ui.TEXT : Ui.DIM, false);
 								rxEnd -= 11;
 							}
-							if (!kh.isEmpty()) {
-								ctx.drawText(textRenderer, kh, rxEnd - textRenderer.getWidth(kh), ry + 4, Ui.DIM, false);
+							if (N55Config.I.favorites.contains(md.id)) {
+								Ui.icon(ctx, 4, rxEnd - 8, ry + (rh - 8) / 2 + 1, 0xFFFFD34D);
+								rxEnd -= 12;
 							}
+							if (!kh.isEmpty()) {
+								ctx.drawText(textRenderer, kh, rxEnd - textRenderer.getWidth(kh), ry + (rh - 8) / 2 + 1, Theme.secondary(), false);
+								rxEnd -= textRenderer.getWidth(kh) + 5;
+							}
+							ctx.drawText(textRenderer, textRenderer.trimToWidth(md.name, Math.max(20, rxEnd - (rx + 28))), rx + 28,
+								ry + (rh - 8) / 2 + 1, isOn ? Ui.TEXT : (hov ? Ui.TEXT : Ui.MUTED), false);
 							final Mod mm = md;
-							hits.add(new Hit(rx, ry, rw, ROW - 1, b -> {
+							hits.add(new Hit(rx, ry, rw, rh, b -> {
 								if (b == 0) Modules.toggle(mm);
 								else if (b == 1) expanded = expanded == mm ? null : mm;
 								else if (b == 2) toggleFav(mm);
@@ -432,24 +444,24 @@ public class PanelScreen extends Screen {
 		ctx.fill(0, 0, vw, TOP, Ui.SURFACE);
 		ctx.fill(0, TOP, vw, TOP + 1, Ui.LINE);
 		ctx.fill(0, TOP - 1, vw, TOP, Ui.a(accent, 0x60));
-		Text brand = Text.literal("TENGO").styled(st -> st.withBold(true).withColor(0xE9ECF3))
-			.append(Text.literal(" × ").styled(st -> st.withColor(Theme.accent() & 0xFFFFFF)))
-			.append(Text.literal("ATSQ").styled(st -> st.withBold(true).withColor(Theme.accentLight() & 0xFFFFFF)));
-		ctx.drawText(textRenderer, brand, 8, 7, Ui.TEXT, false);
-		int bx0 = 12 + textRenderer.getWidth(brand) + 10;
+		Ui.mark(ctx, 10, 9);
+		Text brand = Ui.brandText();
+		Ui.text(ctx, textRenderer, brand, 30, 10, Ui.TEXT, 1.2f);
+		int bx0 = 30 + (int) (textRenderer.getWidth(brand) * 1.2f) + 14;
 		bx0 = topButton(ctx, bx0, "KLASİK", mx, my, false, b -> client.setScreen(new ClickGuiScreen(false)));
 		bx0 = topButton(ctx, bx0, "HUD", mx, my, false, b -> client.setScreen(new HudEditScreen()));
 		bx0 = topButton(ctx, bx0, "TUŞLAR", mx, my, false, b -> client.setScreen(new KeybindScreen()));
+		bx0 = topButton(ctx, bx0, "TEMA", mx, my, false, b -> client.setScreen(new StudioScreen()));
 		int rightX = vw - 8;
-		int cw = textRenderer.getWidth("X") + 14;
+		int cw = textRenderer.getWidth("X") + 16;
 		rightX -= cw;
-		Ui.button(ctx, textRenderer, rightX, 3, cw, 16, "X", in(rightX, 3, cw, 16, mx, my), false);
-		hits.add(new Hit(rightX, 3, cw, 16, b -> close(), null));
+		Ui.button(ctx, textRenderer, rightX, 5, cw, 20, "X", in(rightX, 5, cw, 20, mx, my), false);
+		hits.add(new Hit(rightX, 5, cw, 20, b -> close(), null));
 		String af = "SADECE AÇIK";
-		int aw = textRenderer.getWidth(af) + 14;
+		int aw = textRenderer.getWidth(af) + 16;
 		rightX -= aw + 4;
-		Ui.button(ctx, textRenderer, rightX, 3, aw, 16, af, in(rightX, 3, aw, 16, mx, my), onlyActive);
-		hits.add(new Hit(rightX, 3, aw, 16, b -> {
+		Ui.button(ctx, textRenderer, rightX, 5, aw, 20, af, in(rightX, 5, aw, 20, mx, my), onlyActive);
+		hits.add(new Hit(rightX, 5, aw, 20, b -> {
 			onlyActive = !onlyActive;
 			scrolls.clear();
 		}, null));
@@ -462,24 +474,24 @@ public class PanelScreen extends Screen {
 		m.popMatrix();
 
 		// arama kutusu (gercek koordinatlarda, ust cubugun ortasinda)
-		int sw = 130;
-		int sx = (vw - sw) / 2;
+		int sw = 150;
+		int sx = Math.max(bx0 + 8, (vw - sw) / 2);
 		m.pushMatrix();
 		m.scale(s, s);
-		Ui.surface(ctx, sx, 3, sw, 16, Ui.CARD, Ui.LINE);
-		Theme.outline(ctx, sx + 5, 7, 6, 6, Ui.MUTED);
-		ctx.fill(sx + 10, 12, sx + 12, 14, Ui.MUTED);
+		Ui.surface(ctx, sx, 5, sw, 20, Ui.INSET, Ui.LINE);
+		Theme.outline(ctx, sx + 6, 11, 7, 7, Ui.MUTED);
+		ctx.fill(sx + 12, 17, sx + 14, 19, Ui.MUTED);
 		m.popMatrix();
-		search.setX((int) ((sx + 17) * s));
-		search.setY((int) (7 * s));
-		search.setWidth((int) ((sw - 22) * s));
+		search.setX((int) ((sx + 20) * s));
+		search.setY((int) (11 * s));
+		search.setWidth((int) ((sw - 26) * s));
 		search.render(ctx, rmx, rmy, delta);
 	}
 
 	private int topButton(DrawContext ctx, int x, String label, int mx, int my, boolean active, IntConsumer click) {
-		int w = textRenderer.getWidth(label) + 14;
-		Ui.button(ctx, textRenderer, x, 3, w, 16, label, in(x, 3, w, 16, mx, my), active);
-		hits.add(new Hit(x, 3, w, 16, click, null));
+		int w = textRenderer.getWidth(label) + 16;
+		Ui.button(ctx, textRenderer, x, 5, w, 20, label, in(x, 5, w, 20, mx, my), active);
+		hits.add(new Hit(x, 5, w, 20, click, null));
 		return x + w + 4;
 	}
 

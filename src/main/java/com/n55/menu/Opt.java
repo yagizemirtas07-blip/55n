@@ -90,7 +90,7 @@ abstract class Opt {
 			float t = Fx.clamp01((v - min) / (max - min));
 			c.drawText(tr, label, x, y + 1, hover ? Theme.WHITE : Theme.GRAY, false);
 			String val = String.format(Locale.ROOT, "%." + decimals + "f", v) + suffix;
-			c.drawText(tr, val, x + w - tr.getWidth(val), y + 1, Theme.accentLight(), false);
+			c.drawText(tr, val, x + w - tr.getWidth(val), y + 1, Theme.secondary(), false);
 			int bw = (int) (w * t);
 			Theme.round(c, x, y + 13, w, 5, 0xFF1D222D);
 			if (bw > 1) Theme.round(c, x, y + 13, bw, 5, Theme.accent());
