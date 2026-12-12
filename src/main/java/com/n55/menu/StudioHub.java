@@ -168,13 +168,18 @@ public class StudioHub extends Win {
 		bx = btn(ctx, bx, by, "KLASİK menü", mx, my, false, b -> client.setScreen(new ClickGuiScreen(false)));
 		bx = btn(ctx, bx, by, "PANEL menü", mx, my, false, b -> client.setScreen(new PanelScreen()));
 		bx = btn(ctx, bx, by, "Hızlı ayarlar", mx, my, false, b -> client.setScreen(new QuickScreen()));
-		btn(ctx, bx, by, "Yardım", mx, my, false, b -> client.setScreen(new HelpScreen()));
+		by += 24;
+		bx = x;
+		bx = btn(ctx, bx, by, "Yardım", mx, my, false, b -> client.setScreen(new HelpScreen()));
+		bx = btn(ctx, bx, by, "Performans", mx, my, false, b -> client.setScreen(new PerfScreen()));
+		bx = btn(ctx, bx, by, "Eklentiler", mx, my, false, b -> client.setScreen(new AddonScreen()));
+		btn(ctx, bx, by, "Tuşlar", mx, my, false, b -> client.setScreen(new KeybindScreen()));
 		List<Opt> o = List.of(
 			new Opt.Num("Menü ölçeği", 0.8f, 2f, 0.05f, 2, "x", () -> N55Config.I.uiScale, v -> N55Config.I.uiScale = v),
 			new Opt.Num("Sütun genişliği (PANEL)", 120, 200, 2, 0, " px", () -> N55Config.I.colW, v -> N55Config.I.colW = v),
 			new Opt.Num("Klasik genişlik", 70, 100, 5, 0, "%", () -> N55Config.I.winW, v -> N55Config.I.winW = v),
 			new Opt.Num("Klasik yükseklik", 70, 100, 5, 0, "%", () -> N55Config.I.winH, v -> N55Config.I.winH = v));
-		int oy = y + 52;
+		int oy = y + 76;
 		for (Opt op : o) {
 			drawOpt(ctx, op, x, oy, half * 2 + 12, mx, my);
 			oy += op.height() + 8;

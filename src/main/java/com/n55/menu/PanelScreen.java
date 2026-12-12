@@ -229,6 +229,7 @@ public class PanelScreen extends Screen {
 		int need = 8 - GAP;
 		for (Col c0 : cols) need += c0.w() + GAP;
 		if (need > width / s) s = Math.max(0.5f, width / (float) need);
+		s = Math.min(s, Math.max(0.5f, width / 560f));
 		effScale = s;
 		int vw = (int) (width / s);
 		int vh = (int) (height / s);
@@ -452,11 +453,7 @@ public class PanelScreen extends Screen {
 		bx0 = topButton(ctx, bx0, "HUD", mx, my, false, b -> client.setScreen(new HudEditScreen()));
 		bx0 = topButton(ctx, bx0, "TUŞLAR", mx, my, false, b -> client.setScreen(new KeybindScreen()));
 		bx0 = topButton(ctx, bx0, "TEMA", mx, my, false, b -> client.setScreen(new StudioScreen()));
-		bx0 = topButton(ctx, bx0, "HIZLI", mx, my, false, b -> client.setScreen(new QuickScreen()));
-		bx0 = topButton(ctx, bx0, "YARDIM", mx, my, false, b -> client.setScreen(new HelpScreen()));
-		bx0 = topButton(ctx, bx0, "PERF", mx, my, false, b -> client.setScreen(new PerfScreen()));
 		bx0 = topButton(ctx, bx0, "STÜDYO", mx, my, false, b -> client.setScreen(new StudioHub(0)));
-		bx0 = topButton(ctx, bx0, "EKLENTİ", mx, my, false, b -> client.setScreen(new AddonScreen()));
 		int rightX = vw - 8;
 		int cw = textRenderer.getWidth("X") + 16;
 		rightX -= cw;
