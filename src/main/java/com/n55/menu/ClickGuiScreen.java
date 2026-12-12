@@ -15,9 +15,10 @@ import java.util.function.IntConsumer;
 public class ClickGuiScreen extends Screen {
 	private static final float HOLD = 1400f;
 	private static final float INTRO_END = 2650f;
-	private static final int SIDE = 94;
-	private static final int TOP = 32;
-	private static final int CARD_H = 28;
+	private static final int SIDE = 124;
+	private static final int RW = 214;
+	private static final int TOP = 36;
+	private static final int CARD_H = 38;
 	private static final int GAP = 5;
 	private static final String[] TABS = {"MODÜLLER", "HUD DÜZENİ", "AYARLAR", "PANEL"};
 	private static final Locale TR = Locale.forLanguageTag("tr");
@@ -25,7 +26,7 @@ public class ClickGuiScreen extends Screen {
 	private record Hit(int x, int y, int w, int h, IntConsumer click, Opt opt) {
 	}
 
-	private static final int BOT = 16;
+	private static final int BOT = 20;
 	private long closeT;
 	private final java.util.Map<Mod, String> keyHints = new java.util.HashMap<>();
 	private long lastKeyRefresh;
@@ -43,7 +44,13 @@ public class ClickGuiScreen extends Screen {
 	private Cat cat = Cat.HUD;
 	private int scroll;
 	private int maxScroll;
-	private Mod openMod;
+	private Mod sel;
+	private int view;
+	private int dscroll;
+	private int dmax;
+	private float ui = 1f;
+	private int vw;
+	private int vh;
 	private boolean themeOpen;
 	private boolean live;
 	private int wx;
@@ -60,12 +67,17 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private void layout() {
-		int bw = Math.min(width, Math.max(360, Math.min(640, width - 30)));
-		int bh = Math.min(height, Math.max(230, Math.min(350, height - 24)));
-		ww = Math.min(width, Math.max(360, (int) (bw * N55Config.I.winW / 100f)));
-		wh = Math.min(height, Math.max(230, (int) (bh * N55Config.I.winH / 100f)));
-		wx = (width - ww) / 2;
-		wy = (height - wh) / 2;
+		float u = Math.max(0.8f, Math.min(2f, N55Config.I.uiScale));
+		u = Math.max(0.5f, Math.min(u, Math.min(width / 540f, height / 300f)));
+		ui = u;
+		vw = (int) (width / u);
+		vh = (int) (height / u);
+		int bw = Math.min(vw - 12, 800);
+		int bh = Math.min(vh - 12, 440);
+		ww = Math.min(vw, Math.max(440, (int) (bw * N55Config.I.winW / 100f)));
+		wh = Math.min(vh, Math.max(260, (int) (bh * N55Config.I.winH / 100f)));
+		wx = (vw - ww) / 2;
+		wy = (vh - wh) / 2;
 	}
 
 	@Override
@@ -130,7 +142,7 @@ public class ClickGuiScreen extends Screen {
 		float e = intro ? eff(now) : INTRO_END + 5000f;
 		boolean running = intro && (clickT == 0L || e < INTRO_END);
 		live = !running;
-		search.visible = !running && tab == 0 && openMod == null;
+		search.visible = !running && tab == 0;
 
 		Fx.nebula(ctx, width, height, now, N55Config.I.nebula);
 
@@ -164,21 +176,23 @@ public class ClickGuiScreen extends Screen {
 			float sc = Fx.lerp(0.86f, 1f, Fx.easeOutQuint(slide));
 			var m = ctx.getMatrices();
 			m.pushMatrix();
+			m.scale(ui, ui);
 			m.translate(wx + ww / 2f, wy + wh / 2f + (1f - slide) * 14f);
 			m.scale(sc, sc);
 			m.translate(-(wx + ww / 2f), -(wy + wh / 2f));
-			drawWindow(ctx, mx, my);
+			drawWindow(ctx, (int) (mx / ui), (int) (my / ui));
 			int veil = (int) (200 * (1f - slide));
 			if (veil > 3) ctx.fill(wx - 2, wy - 2, wx + ww + 2, wy + wh + 2, Theme.alpha(0xFF050310, veil));
 			m.popMatrix();
+			if (search.visible && slide >= 1f) search.render(ctx, mx, my, delta);
 		}
 
 		// logo: buyuyerek belirir, kendi etrafinda doner, tiklaninca sol uste suzulur
 		float fly = Fx.smooth((e - HOLD) / 1100f);
-		float lx = Fx.lerp(cxC, wx + 32, fly);
-		float ly = Fx.lerp(cyC - 8f, wy + 16, fly);
+		float lx = Fx.lerp(cxC, (wx + 38) * ui, fly);
+		float ly = Fx.lerp(cyC - 8f, (wy + 18) * ui, fly);
 		float grow = Fx.easeOutBack(Fx.clamp01(e / 800f));
-		float scale = Fx.lerp(7f, 1.5f, fly) * grow;
+		float scale = Fx.lerp(7f, 1.5f * ui, fly) * grow;
 		float tau = (float) (Math.PI * 2.0);
 		float angle;
 		if (e < HOLD) {
@@ -211,7 +225,7 @@ public class ClickGuiScreen extends Screen {
 		Theme.round(ctx, wx + 1, wy + 1, ww - 2, TOP - 1, 0xFF0E1015);
 		ctx.fill(wx + 1, wy + TOP, wx + ww - 1, wy + TOP + 1, Ui.LINE);
 
-		int tx = wx + 64;
+		int tx = wx + 82;
 		for (int i = 0; i < TABS.length; i++) {
 			final int idx = i;
 			Text label = Text.literal(TABS[i]).styled(s -> s.withBold(true));
@@ -231,7 +245,7 @@ public class ClickGuiScreen extends Screen {
 				} else {
 					tab = idx;
 					scroll = 0;
-					openMod = null;
+					dscroll = 0;
 				}
 			});
 			tx += tw + 6;
@@ -260,8 +274,7 @@ public class ClickGuiScreen extends Screen {
 		for (Mod md : Modules.ALL) if (md.enabled()) act++;
 		Ui.statusBar(ctx, textRenderer, wx + 1, wy + wh - BOT - 1, ww - 2, BOT, act);
 
-		if (openMod != null) drawDrawer(ctx, mx, my);
-
+		
 		if (themeOpen) {
 			for (int i = 0; i < Theme.count(); i++) {
 				final int idx = i;
@@ -279,120 +292,212 @@ public class ClickGuiScreen extends Screen {
 		}
 	}
 
+	private static final String[] VIEWS = {"FAVORİLER", "SON KULLANILAN", "AKTİF"};
+	private static final int[] VIEW_ICONS = {4, 5, 6};
+
+	private static List<Mod> lookup(List<String> ids) {
+		List<Mod> out = new ArrayList<>();
+		for (String id : ids) {
+			for (Mod m : Modules.ALL) {
+				if (m.id.equals(id)) {
+					out.add(m);
+					break;
+				}
+			}
+		}
+		return out;
+	}
+
+	private List<Mod> currentList() {
+		if (!query.isEmpty()) return Modules.search(query);
+		switch (view) {
+			case 1:
+				return lookup(N55Config.I.favorites);
+			case 2:
+				return lookup(N55Config.I.recent);
+			case 3: {
+				List<Mod> out = new ArrayList<>();
+				for (Mod m : Modules.ALL) if (m.enabled()) out.add(m);
+				return out;
+			}
+			default:
+				return Modules.byCat(cat);
+		}
+	}
+
+	private String currentTitle() {
+		if (!query.isEmpty()) return "ARAMA";
+		return view == 0 ? up(cat.label) : VIEWS[view - 1];
+	}
+
 	private void drawSidebar(DrawContext ctx, int mx, int my) {
-		int accent = Theme.accent();
 		int x = wx + 8;
-		int y = wy + TOP + 10;
 		int w = SIDE - 12;
+		int y = wy + TOP + 8;
+		// arama kutusu
+		Ui.surface(ctx, x, y, w, 20, Ui.INSET, search.isFocused() ? Theme.accent() : Ui.LINE);
+		Theme.outline(ctx, x + 6, y + 6, 7, 7, Ui.MUTED);
+		ctx.fill(x + 12, y + 12, x + 14, y + 14, Ui.MUTED);
+		search.setX((int) ((x + 20) * ui));
+		search.setY((int) ((y + 6) * ui));
+		search.setWidth((int) ((w - 24) * ui));
+		y += 28;
+
+		Ui.section(ctx, textRenderer, x, y, w, "KATEGORİLER");
+		y += 13;
 		for (Cat c : Cat.values()) {
 			final Cat cc = c;
-			boolean sel = cat == c && query.isEmpty();
-			boolean hov = live && in(x, y, w, 22, mx, my);
-			int col = Ui.catColor(c);
-			if (sel) {
-				Theme.round(ctx, x, y, w, 22, Ui.a(col, 0x20));
-				ctx.fill(x, y + 3, x + 2, y + 19, col);
-			} else if (hov) {
-				Theme.round(ctx, x, y, w, 22, Ui.CARD_HI);
-			}
-			Ui.icon(ctx, Ui.catIcon(c), x + 8, y + 7, sel ? col : (hov ? Ui.TEXT : Ui.MUTED));
-			ctx.drawText(textRenderer, c.label, x + 21, y + 7, sel || hov ? Ui.TEXT : Ui.MUTED, false);
-			int onCount = 0;
-			for (Mod mm : Modules.byCat(c)) if (mm.enabled()) onCount++;
-			String n = onCount + "/" + Modules.byCat(c).size();
-			ctx.drawText(textRenderer, n, x + w - 5 - textRenderer.getWidth(n), y + 7, Ui.DIM, false);
-			hit(x, y, w, 22, b -> {
+			boolean on = view == 0 && cat == c && query.isEmpty();
+			y = sideRow(ctx, mx, my, x, y, w, c.label, Ui.catIcon(c), Ui.catColor(c), on, countOn(Modules.byCat(c)), b -> {
 				cat = cc;
+				view = 0;
 				scroll = 0;
 				search.setText("");
 			});
-			y += 26;
+		}
+		y += 4;
+		Ui.section(ctx, textRenderer, x, y, w, "GÖRÜNÜMLER");
+		y += 13;
+		for (int i = 0; i < VIEWS.length; i++) {
+			final int v = i + 1;
+			boolean on = view == v && query.isEmpty();
+			y = sideRow(ctx, mx, my, x, y, w, VIEWS[i], VIEW_ICONS[i], i == 0 ? 0xFFFFD34D : Ui.MUTED, on, -1, b -> {
+				view = v;
+				scroll = 0;
+				search.setText("");
+			});
 		}
 
 		int ly = wy + wh - BOT - 30;
-		Ui.surface(ctx, x, ly, w, 22, Ui.CARD, Ui.LINE);
-		Ui.icon(ctx, 2, x + 8, ly + 7, 0xFF4CE0A0);
-		ctx.drawText(textRenderer, "ADİL OYUN", x + 21, ly + 7, Ui.MUTED, false);
+		if (y < ly - 2) {
+			Ui.surface(ctx, x, ly, w, 22, Ui.CARD, Ui.LINE);
+			Ui.icon(ctx, 2, x + 8, ly + 7, 0xFF4CE0A0);
+			ctx.drawText(textRenderer, "ADİL OYUN", x + 21, ly + 7, Ui.MUTED, false);
+		}
+	}
+
+	private static int countOn(List<Mod> l) {
+		int n = 0;
+		for (Mod m : l) if (m.enabled()) n++;
+		return n;
+	}
+
+	private int sideRow(DrawContext ctx, int mx, int my, int x, int y, int w, String label, int icon, int col, boolean sel, int on, IntConsumer click) {
+		boolean hov = live && in(x, y, w, 22, mx, my);
+		if (sel) {
+			Theme.round(ctx, x, y, w, 22, Ui.a(col, 0x28));
+			ctx.fill(x, y + 3, x + 3, y + 19, col);
+		} else if (hov) {
+			Theme.round(ctx, x, y, w, 22, Ui.CARD_HI);
+		}
+		Ui.icon(ctx, icon, x + 9, y + 7, sel ? col : (hov ? Ui.TEXT : Ui.MUTED));
+		ctx.drawText(textRenderer, textRenderer.trimToWidth(label, w - 52), x + 23, y + 7, sel || hov ? Ui.TEXT : Ui.MUTED, false);
+		if (on >= 0) {
+			String n = String.valueOf(on);
+			ctx.drawText(textRenderer, n, x + w - 6 - textRenderer.getWidth(n), y + 7, on > 0 ? Theme.secondary() : Ui.DIM, false);
+		}
+		hit(x, y, w, 22, b -> {
+			if (b == 0) click.accept(b);
+		});
+		return y + 24;
+	}
+
+	private int listX() {
+		return tab == 0 ? wx + SIDE + 6 : wx + 12;
+	}
+
+	private int listW() {
+		return ww - SIDE - RW - 24;
 	}
 
 	private void drawModules(DrawContext ctx, int mx, int my) {
 		int accent = Theme.accent();
-		int cx = wx + SIDE + 10;
-		int cw = ww - SIDE - 20;
-		int vy = wy + TOP + 34;
-		int vh = wh - TOP - 38 - BOT;
+		int cx = listX();
+		int cw = listW();
+		int vy = wy + TOP + 36;
+		int vh2 = wh - TOP - 40 - BOT;
 
-		List<Mod> list = query.isEmpty() ? Modules.byCat(cat) : Modules.search(query);
+		List<Mod> list = currentList();
+		if (sel == null && !list.isEmpty()) sel = list.get(0);
 
-		// arama kutusu
-		int sw = Math.min(180, cw - 80);
-		int sy = wy + TOP + 8;
-		Theme.round(ctx, cx, sy, sw, 18, 0xFF0F1218);
-		Theme.roundOutline(ctx, cx, sy, sw, 18, 0x40FFFFFF);
-		Theme.outline(ctx, cx + 5, sy + 5, 6, 6, Theme.GRAY);
-		ctx.fill(cx + 10, sy + 10, cx + 12, sy + 12, Theme.GRAY);
-		search.setX(cx + 17);
-		search.setY(sy + 5);
-		search.setWidth(sw - 22);
-		if (search.visible) search.render(ctx, mx, my, 0f);
+		// baslik
+		Ui.text(ctx, textRenderer, Text.literal(currentTitle()).styled(st -> st.withBold(true)), cx, wy + TOP + 12, Ui.TEXT, 1.15f);
 		String cnt = list.size() + " MODÜL";
-		ctx.drawText(textRenderer, cnt, cx + cw - textRenderer.getWidth(cnt), sy + 5, Theme.GRAY, false);
+		Ui.badge(ctx, textRenderer, cx + cw, wy + TOP + 11, cnt, Ui.MUTED);
 
-		int cardW = (cw - 6) / 2;
-		int rows = (list.size() + 1) / 2;
-		int total = Math.max(0, rows * (CARD_H + GAP) - GAP);
-		maxScroll = Math.max(0, total - vh);
+		int total = Math.max(0, list.size() * (CARD_H + GAP) - GAP);
+		maxScroll = Math.max(0, total - vh2);
 		scroll = Math.max(0, Math.min(scroll, maxScroll));
 
-		ctx.enableScissor(cx - 2, vy, cx + cw + 2, vy + vh);
+		ctx.enableScissor(cx - 2, vy, cx + cw + 6, vy + vh2);
 		for (int i = 0; i < list.size(); i++) {
 			Mod m = list.get(i);
-			int x = cx + (i % 2) * (cardW + 6);
-			int y = vy + (i / 2) * (CARD_H + GAP) - scroll;
-			if (y + CARD_H < vy || y > vy + vh) continue;
+			int x = cx;
+			int y = vy + i * (CARD_H + GAP) - scroll;
+			if (y + CARD_H < vy || y > vy + vh2) continue;
 
 			boolean on = m.enabled();
-			boolean inView = my >= vy && my < vy + vh;
-			boolean hov = live && inView && in(x, y, cardW, CARD_H, mx, my);
-			Ui.surface(ctx, x, y, cardW, CARD_H, on ? Ui.a(accent, 0x1C) : (hov ? Ui.CARD_HI : Ui.CARD),
-				on ? Ui.a(accent, 0x90) : (hov ? Ui.a(accent, 0x50) : Ui.LINE));
-			if (on) ctx.fill(x, y + 3, x + 2, y + CARD_H - 3, accent);
+			boolean isSel = m == sel;
+			boolean inView = my >= vy && my < vy + vh2;
+			boolean hov = live && inView && in(x, y, cw, CARD_H, mx, my);
+			Ui.surface(ctx, x, y, cw, CARD_H, on ? Ui.a(accent, 0x1E) : (hov ? Ui.CARD_HI : Ui.CARD),
+				isSel ? Ui.a(accent, 0xE0) : (on ? Ui.a(accent, 0x70) : (hov ? Ui.a(accent, 0x50) : Ui.LINE)));
+			if (on) {
+				ctx.fill(x, y + 4, x + 3, y + CARD_H - 4, accent);
+				Theme.round(ctx, x + 1, y + 1, cw - 2, CARD_H / 2, Ui.a(0xFFFFFF, 0x08));
+			}
+			int col = Ui.catColor(m.cat);
+			Theme.round(ctx, x + 10, y + 8, 22, 22, Ui.a(col, on ? 0x55 : 0x26));
+			String mono = m.name.isEmpty() ? "?" : m.name.substring(0, 1).toUpperCase(TR);
+			ctx.drawText(textRenderer, mono, x + 21 - textRenderer.getWidth(mono) / 2, y + 15, on ? 0xFFFFFFFF : col, false);
+
+			// sag: anahtar + ayar + favori
+			int rx = x + cw - 10;
+			Theme.pill(ctx, rx - 22, y + (CARD_H - 10) / 2, on);
+			rx -= 30;
+			int gx = rx - 16;
+			int gy = y + (CARD_H - 16) / 2;
+			boolean gh = live && inView && in(gx, gy, 16, 16, mx, my);
+			Ui.surface(ctx, gx, gy, 16, 16, gh ? Ui.CARD_HI : Ui.INSET, isSel && !m.opts.isEmpty() ? Ui.a(accent, 0xA0) : Ui.LINE);
+			Ui.icon(ctx, 6, gx + 4, gy + 4, m.opts.isEmpty() ? Ui.DIM : (gh ? Ui.TEXT : Ui.MUTED));
+			rx = gx - 6;
+			int fx = rx - 16;
+			boolean fav = N55Config.I.favorites.contains(m.id);
+			boolean fh = live && inView && in(fx, gy, 16, 16, mx, my);
+			Ui.surface(ctx, fx, gy, 16, 16, fh ? Ui.CARD_HI : Ui.INSET, fav ? Ui.a(0xFFFFD34D, 0x90) : Ui.LINE);
+			Ui.icon(ctx, 4, fx + 4, gy + 4, fav ? 0xFFFFD34D : (fh ? Ui.TEXT : Ui.DIM));
+			rx = fx - 8;
 
 			final boolean onNow = on;
-			Text nameText = Text.literal(m.name).styled(s -> s.withBold(onNow));
-			ctx.drawText(textRenderer, nameText, x + 9, y + 5, Ui.TEXT, false);
-			int nx = x + 9 + textRenderer.getWidth(nameText) + 5;
-			if (N55Config.I.favorites.contains(m.id)) {
-				Ui.icon(ctx, 4, nx, y + 5, 0xFFFFD34D);
-				nx += 11;
-			}
+			Text nameText = Text.literal(m.name).styled(st -> st.withBold(onNow));
+			ctx.drawText(textRenderer, nameText, x + 40, y + 7, on ? Ui.TEXT : (hov ? Ui.TEXT : Ui.MUTED), false);
 			String kh = keyHints.getOrDefault(m, "");
-			if (!kh.isEmpty() && nx + textRenderer.getWidth(kh) < x + cardW - 56) {
-				ctx.drawText(textRenderer, kh, nx, y + 5, Ui.DIM, false);
+			int nx = x + 40 + textRenderer.getWidth(nameText) + 6;
+			if (!kh.isEmpty() && nx + textRenderer.getWidth(kh) < rx) {
+				ctx.drawText(textRenderer, kh, nx, y + 7, Theme.secondary(), false);
 			}
-			ctx.drawText(textRenderer, textRenderer.trimToWidth(m.desc, cardW - 62), x + 9, y + 16, Ui.MUTED, false);
+			ctx.drawText(textRenderer, textRenderer.trimToWidth(m.desc, Math.max(20, rx - (x + 40))), x + 40, y + 21, Ui.DIM, false);
 
-			int bx = x + cardW - 52;
-			int by = y + (CARD_H - 14) / 2;
-			boolean bh = live && inView && in(bx, by, 14, 14, mx, my);
-			Ui.surface(ctx, bx, by, 14, 14, bh ? Ui.CARD_HI : Ui.INSET, Ui.LINE);
-			Ui.icon(ctx, 6, bx + 3, by + 3, bh ? Ui.TEXT : Ui.MUTED);
-			Theme.pill(ctx, x + cardW - 30, y + (CARD_H - 10) / 2, on);
-
-			// tiklama bolgeleri (gorunur alana kirpilmis)
 			int cy1 = Math.max(y, vy);
-			int cy2 = Math.min(y + CARD_H, vy + vh);
-			if (cy2 > cy1) {
-				hit(x, cy1, cardW, cy2 - cy1, b -> {
+			int cy2 = Math.min(y + CARD_H, vy + vh2);
+			if (live && cy2 > cy1) {
+				final int fyy1 = Math.max(gy, vy);
+				final int fyy2 = Math.min(gy + 16, vy + vh2);
+				hit(x, cy1, cw, cy2 - cy1, b -> {
+					sel = m;
+					dscroll = 0;
 					if (b == 0) Modules.toggle(m);
-					else if (b == 1 && !m.opts.isEmpty()) openMod = m;
 					else if (b == 2) Modules.toggleFav(m);
 				});
-				int by1 = Math.max(by, vy);
-				int by2 = Math.min(by + 14, vy + vh);
-				if (by2 > by1) {
-					hit(bx, by1, 14, by2 - by1, b -> {
-						if (b == 0 && !m.opts.isEmpty()) openMod = m;
+				if (fyy2 > fyy1) {
+					hit(gx, fyy1, 16, fyy2 - fyy1, b -> {
+						if (b == 0) {
+							sel = m;
+							dscroll = 0;
+						}
+					});
+					hit(fx, fyy1, 16, fyy2 - fyy1, b -> {
+						if (b == 0) Modules.toggleFav(m);
 					});
 				}
 			}
@@ -400,15 +505,16 @@ public class ClickGuiScreen extends Screen {
 		ctx.disableScissor();
 
 		if (maxScroll > 0) {
-			int tx = wx + ww - 7;
-			ctx.fill(tx, vy, tx + 3, vy + vh, 0x22FFFFFF);
-			int th = Math.max(16, vh * vh / total);
-			int ty = vy + (int) ((vh - th) * (scroll / (float) maxScroll));
-			ctx.fill(tx, ty, tx + 3, ty + th, Theme.alpha(accent, 0xC0));
+			int tx = cx + cw + 2;
+			ctx.fill(tx, vy, tx + 2, vy + vh2, 0x22FFFFFF);
+			int th = Math.max(16, vh2 * vh2 / total);
+			int ty = vy + (int) ((vh2 - th) * (scroll / (float) maxScroll));
+			ctx.fill(tx, ty, tx + 2, ty + th, Theme.alpha(accent, 0xC0));
 		}
 		if (list.isEmpty()) {
-			ctx.drawText(textRenderer, "Eşleşen modül yok.", cx, vy + 6, Theme.GRAY, false);
+			ctx.drawText(textRenderer, view == 1 && query.isEmpty() ? "Favori yok. Orta tık veya yıldız ile ekle." : "Eşleşen modül yok.", cx, vy + 6, Theme.GRAY, false);
 		}
+		drawDetail(ctx, mx, my);
 	}
 
 	private void drawGlobal(DrawContext ctx, int mx, int my) {
@@ -454,54 +560,103 @@ public class ClickGuiScreen extends Screen {
 		return out;
 	}
 
-	private void drawDrawer(DrawContext ctx, int mx, int my) {
-		Mod m = openMod;
+	private void drawDetail(DrawContext ctx, int mx, int my) {
 		int accent = Theme.accent();
-		ctx.fill(wx + 1, wy + TOP + 1, wx + ww - 1, wy + wh - 1, 0xAA000000);
-		hit(wx, wy + TOP, ww, wh - TOP, b -> openMod = null);
-
-		int dw = Math.min(214, ww - 40);
-		int dx = wx + ww - dw - 10;
+		int dw = RW;
+		int dx = wx + ww - dw - 8;
 		int dy = wy + TOP + 8;
-		int dh = wh - TOP - 18 - BOT;
-		Theme.round(ctx, dx, dy, dw, dh, 0xF7111419);
-		Theme.roundOutline(ctx, dx, dy, dw, dh, Theme.alpha(accent, 0xB0));
-		hit(dx, dy, dw, dh, b -> {
-		});
-
-		ctx.drawText(textRenderer, Text.literal(up(m.name)).styled(s -> s.withBold(true)), dx + 10, dy + 8,
-			Theme.accentLight(), false);
-		ctx.drawText(textRenderer, "X", dx + dw - 16, dy + 8, Theme.GRAY, false);
-		hit(dx + dw - 22, dy + 4, 18, 16, b -> openMod = null);
-
-		int y = dy + 22;
-		for (String l : wrap(m.desc, dw - 20)) {
-			ctx.drawText(textRenderer, l, dx + 10, y, 0xFF8B93A6, false);
+		int dh = wh - TOP - 16 - BOT;
+		Ui.surface(ctx, dx, dy, dw, dh, Ui.PANEL, Ui.LINE);
+		Mod m = sel;
+		if (m == null) {
+			ctx.drawText(textRenderer, "Bir modül seç", dx + 12, dy + 14, Ui.DIM, false);
+			return;
+		}
+		int col = Ui.catColor(m.cat);
+		ctx.fill(dx + 1, dy, dx + dw - 1, dy + 3, col);
+		Ui.text(ctx, textRenderer, Text.literal(m.name).styled(st -> st.withBold(true)), dx + 12, dy + 12, Ui.TEXT, 1.2f);
+		Ui.badge(ctx, textRenderer, dx + dw - 10, dy + 30, up(m.cat.label), col);
+		int y = dy + 30;
+		boolean on = m.enabled();
+		Ui.badge(ctx, textRenderer, dx + 12 + 48, y, on ? "AÇIK" : "KAPALI", on ? 0xFF4CE0A0 : Ui.MUTED);
+		y += 18;
+		for (String l : wrap(m.desc, dw - 24)) {
+			ctx.drawText(textRenderer, l, dx + 12, y, Ui.MUTED, false);
 			y += 10;
 		}
 		y += 4;
-		ctx.fill(dx + 8, y, dx + dw - 8, y + 1, Theme.alpha(accent, 0x50));
+		ctx.fill(dx + 10, y, dx + dw - 10, y + 1, Ui.LINE);
 		y += 6;
 
-		boolean on = m.enabled();
-		boolean hov = live && in(dx + 10, y, dw - 20, 16, mx, my);
-		ctx.drawText(textRenderer, "Aktif", dx + 10, y + 4, hov ? Theme.WHITE : Theme.GRAY, false);
-		Theme.pill(ctx, dx + dw - 32, y + 3, on);
-		hit(dx + 10, y, dw - 20, 16, b -> {
+		// durum satirlari
+		boolean hov = live && in(dx + 8, y, dw - 16, 18, mx, my);
+		if (hov) Theme.round(ctx, dx + 8, y, dw - 16, 18, Ui.CARD_HI);
+		ctx.drawText(textRenderer, "Aktif", dx + 14, y + 5, Ui.TEXT, false);
+		Theme.pill(ctx, dx + dw - 36, y + 4, on);
+		hit(dx + 8, y, dw - 16, 18, b -> {
 			if (b == 0) Modules.toggle(m);
 		});
 		y += 20;
+		boolean fav = N55Config.I.favorites.contains(m.id);
+		hov = live && in(dx + 8, y, dw - 16, 18, mx, my);
+		if (hov) Theme.round(ctx, dx + 8, y, dw - 16, 18, Ui.CARD_HI);
+		ctx.drawText(textRenderer, "Favori", dx + 14, y + 5, Ui.TEXT, false);
+		Ui.icon(ctx, 4, dx + dw - 30, y + 5, fav ? 0xFFFFD34D : Ui.DIM);
+		hit(dx + 8, y, dw - 16, 18, b -> {
+			if (b == 0) Modules.toggleFav(m);
+		});
+		y += 20;
+		String kh = keyHints.getOrDefault(m, "");
+		ctx.drawText(textRenderer, "Tuş", dx + 14, y + 5, Ui.TEXT, false);
+		String kt = kh.isEmpty() ? "atanmamış" : kh;
+		ctx.drawText(textRenderer, kt, dx + dw - 14 - textRenderer.getWidth(kt), y + 5, kh.isEmpty() ? Ui.DIM : Theme.secondary(), false);
+		hit(dx + 8, y, dw - 16, 18, b -> {
+			if (b == 0) client.setScreen(new KeybindScreen());
+		});
+		y += 24;
 
-		ctx.enableScissor(dx, y, dx + dw, dy + dh - 2);
+		// ayarlar
+		int resetH = 22;
+		int top = y;
+		int bottom = dy + dh - resetH - 14;
+		Ui.section(ctx, textRenderer, dx + 12, top, dw - 24, m.opts.isEmpty() ? "AYAR YOK" : "AYARLAR");
+		top += 14;
+		int vh3 = Math.max(0, bottom - top);
+		int total = 0;
+		for (Opt o : m.opts) total += o.height() + 5;
+		dmax = Math.max(0, total - vh3);
+		dscroll = Math.max(0, Math.min(dscroll, dmax));
+		int oy = top - dscroll;
+		ctx.enableScissor(dx + 2, top, dx + dw - 2, bottom);
 		for (Opt o : m.opts) {
 			int h = o.height();
-			boolean oh = live && in(dx + 10, y, dw - 20, h, mx, my);
-			o.draw(ctx, textRenderer, dx + 10, y, dw - 20, oh);
-			if (live) hits.add(new Hit(dx + 10, y, dw - 20, h, null, o));
-			y += h + 4;
+			if (oy + h >= top && oy <= bottom) {
+				boolean oh = live && my >= top && my < bottom && in(dx + 12, oy, dw - 24, h, mx, my);
+				o.draw(ctx, textRenderer, dx + 12, oy, dw - 24, oh);
+				int y1 = Math.max(oy, top);
+				int y2 = Math.min(oy + h, bottom);
+				if (live && y2 > y1) hits.add(new Hit(dx + 12, y1, dw - 24, y2 - y1, null, o));
+			}
+			oy += h + 5;
 		}
 		ctx.disableScissor();
-		ctx.drawText(textRenderer, "Tuş: Ayarlar > Kontroller > 55N Menü", dx + 10, dy + dh - 12, 0xFF8B93A6, false);
+		if (dmax > 0) {
+			int th = Math.max(12, vh3 * vh3 / total);
+			int ty = top + (int) ((vh3 - th) * (dscroll / (float) dmax));
+			ctx.fill(dx + dw - 5, top, dx + dw - 4, bottom, 0x22FFFFFF);
+			ctx.fill(dx + dw - 5, ty, dx + dw - 4, ty + th, Ui.a(accent, 0xC0));
+		}
+
+		// varsayilana dondur
+		int by = dy + dh - resetH - 6;
+		boolean rh = live && in(dx + 10, by, dw - 20, resetH, mx, my);
+		Ui.button(ctx, textRenderer, dx + 10, by, dw - 20, resetH, "VARSAYILANA DÖNDÜR", rh, false);
+		hit(dx + 10, by, dw - 20, resetH, b -> {
+			if (b == 0) {
+				m.resetSettings();
+				Notify.push(Text.literal(m.name + " ayarları sıfırlandı"));
+			}
+		});
 	}
 
 	// ---------------- girdi ----------------
@@ -522,8 +677,8 @@ public class ClickGuiScreen extends Screen {
 			}
 			return true;
 		}
-		double mx = click.x();
-		double my = click.y();
+		double mx = click.x() / ui;
+		double my = click.y() / ui;
 		int btn = click.button();
 		for (int i = hits.size() - 1; i >= 0; i--) {
 			Hit h = hits.get(i);
@@ -542,7 +697,7 @@ public class ClickGuiScreen extends Screen {
 	@Override
 	public boolean mouseDragged(Click click, double offsetX, double offsetY) {
 		if (dragOpt != null) {
-			dragOpt.opt().drag(click.x(), dragOpt.x(), dragOpt.w());
+			dragOpt.opt().drag(click.x() / ui, dragOpt.x(), dragOpt.w());
 			return true;
 		}
 		return super.mouseDragged(click, offsetX, offsetY);
@@ -560,8 +715,11 @@ public class ClickGuiScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		if ((tab == 0 || tab == 2) && openMod == null) {
-			scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (verticalAmount * 18)));
+		if (tab == 0 || tab == 2) {
+			double vx = mouseX / ui;
+			boolean overDetail = tab == 0 && vx >= wx + ww - RW - 8;
+			if (overDetail) dscroll = Math.max(0, Math.min(dmax, dscroll - (int) (verticalAmount * 18)));
+			else scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (verticalAmount * 22)));
 			return true;
 		}
 		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
