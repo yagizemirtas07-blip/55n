@@ -18,7 +18,7 @@ public class ClickGuiScreen extends Screen {
 	private static final int TOP = 32;
 	private static final int CARD_H = 28;
 	private static final int GAP = 5;
-	private static final String[] TABS = {"MODÜLLER", "HUD DÜZENİ", "AYARLAR"};
+	private static final String[] TABS = {"MODÜLLER", "HUD DÜZENİ", "AYARLAR", "PANEL"};
 	private static final Locale TR = Locale.forLanguageTag("tr");
 
 	private record Hit(int x, int y, int w, int h, IntConsumer click, Opt opt) {
@@ -202,7 +202,9 @@ public class ClickGuiScreen extends Screen {
 			ctx.drawText(textRenderer, label, tx + 8, ty + 5, sel ? Theme.WHITE : Theme.GRAY, false);
 			hit(tx, ty, tw, 18, b -> {
 				if (b != 0) return;
-				if (idx == 1) {
+				if (idx == 3) {
+					client.setScreen(new PanelScreen());
+				} else if (idx == 1) {
 					client.setScreen(new HudEditScreen());
 				} else {
 					tab = idx;
