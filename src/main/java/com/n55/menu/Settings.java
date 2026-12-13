@@ -90,6 +90,7 @@ final class Settings {
 		l.add(new Opt.Action("Hızlı ayarlar", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new QuickScreen())));
 		l.add(new Opt.Action("Stüdyo (önizleme, animasyon, render)", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new StudioHub(0))));
 		l.add(new Opt.Action("Eklenti yöneticisi", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new AddonScreen())));
+		l.add(new Opt.Action("Gökyüzü stüdyosu (profiller, efektler)", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new SkyStudioScreen())));
 		l.add(new Opt.Action("Performans merkezi", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new PerfScreen())));
 		l.add(new Opt.Action("Yardım merkezi", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new HelpScreen())));
 		l.add(new Opt.Action("Kurulumu tekrar aç", () -> net.minecraft.client.MinecraftClient.getInstance().setScreen(new SetupScreen())));

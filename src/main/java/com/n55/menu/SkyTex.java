@@ -14,6 +14,7 @@ final class SkyTex {
 	}
 
 	static Identifier NEBULA;
+	static Identifier NEBULA2;
 	static Identifier CLOUD;
 	static Identifier GALAXY;
 	static Identifier GLOW;
@@ -29,7 +30,8 @@ final class SkyTex {
 		if (failed) return false;
 		try {
 			MinecraftClient mc = MinecraftClient.getInstance();
-			NEBULA = reg(mc, "sky/nebula", nebula());
+			NEBULA = reg(mc, "sky/nebula", nebula(new int[] {0x18E0D0, 0x2B6BFF, 0x7B3DE0, 0xFF4FB8, 0xFFA0D8}, 0));
+			NEBULA2 = reg(mc, "sky/nebula2", nebula(new int[] {0xFF4FB8, 0x7B3DE0, 0x2B6BFF, 0x18E0D0, 0x9FE8FF}, 100));
 			CLOUD = reg(mc, "sky/cloud", cloud());
 			GALAXY = reg(mc, "sky/galaxy", galaxy());
 			GLOW = reg(mc, "sky/glow", glow());
@@ -105,18 +107,17 @@ final class SkyTex {
 
 	// ---------------------------------------------------------------- dokular
 
-	private static NativeImage nebula() {
+	private static NativeImage nebula(int[] pal, int so) {
 		NativeImage img = new NativeImage(NativeImage.Format.RGBA, NW, NH, false);
-		int[] pal = {0x18E0D0, 0x2B6BFF, 0x7B3DE0, 0xFF4FB8, 0xFFA0D8};
 		for (int y = 0; y < NH; y++) {
 			float v = y / (float) NH;
 			float env = (float) Math.pow(1f - v, 0.8f);
 			for (int x = 0; x < NW; x++) {
 				float u = x / (float) NW;
-				float warp = fbm(u, v, 3, 7) * 0.35f;
-				float d1 = fbm(u + warp, v + warp * 0.5f, 4, 11);
-				float d2 = fbm(u * 1.0f, v, 6, 23);
-				float cm = fbm(u + 0.3f, v, 2, 41);
+				float warp = fbm(u, v, 3, 7 + so) * 0.35f;
+				float d1 = fbm(u + warp, v + warp * 0.5f, 4, 11 + so);
+				float d2 = fbm(u * 1.0f, v, 6, 23 + so);
+				float cm = fbm(u + 0.3f, v, 2, 41 + so);
 				float dens = smooth(0.38f, 0.78f, d1) * (0.55f + 0.9f * d2);
 				float core = smooth(0.62f, 0.9f, d1);
 				float f = cm * (pal.length - 1);
@@ -125,7 +126,7 @@ final class SkyTex {
 				col = mix(col, 0xFFFFFF, core * 0.55f);
 				float alpha = Math.min(1f, dens * env * 0.95f);
 				// yildiz kumeleri: yogun noktalar
-				float st = h(x, y, 99);
+				float st = h(x, y, 99 + so);
 				if (st > 0.9975f) {
 					col = 0xFFFFFF;
 					alpha = Math.max(alpha, 0.9f * env);

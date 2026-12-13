@@ -276,8 +276,9 @@ public class StudioHub extends Win {
 	// ---- GOKYUZU
 	private void skyTab(DrawContext ctx, int x, int y, int w, int h, int mx, int my) {
 		Ui.section(ctx, textRenderer, x, y, w, "GÖKYÜZÜ EFEKTLERİ (önizlemeyi aç, oyunda aç/kapat)");
+		btn(ctx, x + w - 150, y - 4, "GÖKYÜZÜ STÜDYOSU", mx, my, false, b -> client.setScreen(new SkyStudioScreen()));
 		int cx = x;
-		int cy = y + 18;
+		int cy = y + 22;
 		for (SkyMods.SkyMod sm : Modules.SKY) {
 			int bw = (w - 12) / 3;
 			if (cx + bw > x + w + 1) {
