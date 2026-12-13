@@ -622,7 +622,7 @@ public class PanelScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
-		if (introRunning() || closeT != 0L) return super.keyPressed(input);
+		if (closeT != 0L) return super.keyPressed(input);
 		int k = input.key();
 		boolean typing = search != null && search.isFocused();
 		if (k == 256) { // ESC: once secimi / acik ayari birak, sonra menuyu kapat
