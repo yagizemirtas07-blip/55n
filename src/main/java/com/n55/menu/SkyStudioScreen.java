@@ -73,7 +73,6 @@ public class SkyStudioScreen extends Win {
 			N55Config.save();
 			Notify.push(Text.literal("Gökyüzü ayarları varsayılana döndü"));
 		});
-		boolean adv = N55Config.I.flags.getOrDefault("ui.advanced", false);
 		ctx.drawText(textRenderer, String.format("Ölçülen CPU maliyeti: %.2f ms/kare", SkyMods.costMs), x + w - 170, by + 6, Theme.secondary(), false);
 		int ey = by + 30;
 		Ui.section(ctx, textRenderer, x, ey, w, "EFEKTLER (tıkla: ayar ve önizleme · anahtar: oyunda aç/kapat)");
