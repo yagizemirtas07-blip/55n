@@ -35,8 +35,9 @@ final class Notify {
 		for (int i = 0; i < LIST.size(); i++) {
 			Item n = LIST.get(LIST.size() - 1 - i);
 			long age = now - n.time();
-			float in = Fx.easeOutCubic(Fx.clamp01(age / 250f));
-			float out = Fx.clamp01((age - (life - 300f)) / 300f);
+			boolean anim = N55Config.I.animations && N55Config.I.animNotify;
+			float in = anim ? Fx.easeOutCubic(Fx.clamp01(age / 250f)) : 1f;
+			float out = anim ? Fx.clamp01((age - (life - 300f)) / 300f) : 0f;
 			int w = mc.textRenderer.getWidth(n.text()) + 18;
 			int x = right ? (int) (sw - (w + 6) * in + out * (w + 10))
 				: (int) (6 - (w + 6) * (1f - in) - out * (w + 10));

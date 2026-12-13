@@ -46,6 +46,8 @@ public final class N55Config {
 	public boolean animOpen = true;
 	public boolean animClose = true;
 	public boolean animHover = true;
+	/** Bildirim (toast) kayma animasyonu. */
+	public boolean animNotify = true;
 	public float animIntensity = 1f;
 	public float skyOpacity = 1f;
 	public int perfProfile = 0;

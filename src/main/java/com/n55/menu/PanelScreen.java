@@ -46,6 +46,8 @@ public class PanelScreen extends Screen {
 	private long lastFrame;
 	private float effScale = 1f;
 	private Mod expanded;
+	/** Klavye ile secili modul (ok tuslari). */
+	private Mod kb;
 	private Hit dragOpt;
 	private String dragCol;
 	private boolean dragMoved;
@@ -323,6 +325,7 @@ public class PanelScreen extends Screen {
 							int rx = x + 3;
 							int rw = c.w() - 6;
 							int rh = ROW - 2;
+							if (md == kb) Theme.roundOutline(ctx, rx - 1, ry - 1, rw + 2, rh + 2, Ui.TEXT);
 							int ccol = c.color();
 							if (isOn) {
 								Theme.round(ctx, rx, ry, rw, rh, Ui.a(accent, 0x2C));
@@ -586,6 +589,91 @@ public class PanelScreen extends Screen {
 			return;
 		}
 		if (closeT == 0L) closeT = System.currentTimeMillis();
+	}
+
+	// ---------------------------------------------------------------- klavye
+
+	/** Modul sutunlari (sirali). Ayarlar sutunu klavye ile secilmez. */
+	private List<Col> navCols() {
+		List<Col> out = new ArrayList<>();
+		for (Col c : columns()) if (c.mods() != null && !c.mods().isEmpty()) out.add(c);
+		return out;
+	}
+
+	/** kb'nin {sutun, satir} konumu; yoksa null. */
+	private int[] locate(List<Col> cs) {
+		if (kb == null) return null;
+		for (int ci = 0; ci < cs.size(); ci++) {
+			int mi = cs.get(ci).mods().indexOf(kb);
+			if (mi >= 0) return new int[] {ci, mi};
+		}
+		return null;
+	}
+
+	/** Secili satiri gorunur alana kaydirir (sutun kaydirmasi). */
+	private void keepVisible(Col c, int mi) {
+		int top = mi * ROW;
+		int cur = scrolls.getOrDefault(c.id(), 0);
+		int vh = Math.max(ROW * 3, (int) (height / Math.max(0.5f, effScale)) - TOP - 140);
+		if (top < cur) cur = top;
+		else if (top + ROW > cur + vh) cur = top + ROW - vh;
+		scrolls.put(c.id(), Math.max(0, cur));
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyInput input) {
+		if (introRunning() || closeT != 0L) return super.keyPressed(input);
+		int k = input.key();
+		boolean typing = search != null && search.isFocused();
+		if (k == 256) { // ESC: once secimi / acik ayari birak, sonra menuyu kapat
+			if (kb != null) {
+				kb = null;
+				return true;
+			}
+			if (expanded != null) {
+				expanded = null;
+				return true;
+			}
+			return super.keyPressed(input);
+		}
+		if (typing) return super.keyPressed(input);
+		List<Col> cs = navCols();
+		if (cs.isEmpty()) return super.keyPressed(input);
+		int[] at = locate(cs);
+		if (k == 264 || k == 265) { // asagi / yukari
+			if (at == null) {
+				kb = cs.get(0).mods().get(0);
+				keepVisible(cs.get(0), 0);
+				return true;
+			}
+			Col c = cs.get(at[0]);
+			int mi = Math.max(0, Math.min(c.mods().size() - 1, at[1] + (k == 264 ? 1 : -1)));
+			kb = c.mods().get(mi);
+			keepVisible(c, mi);
+			return true;
+		}
+		if (k == 263 || k == 262) { // sol / sag: komsu sutun, ayni satir mumkunse
+			if (at == null) {
+				kb = cs.get(0).mods().get(0);
+				keepVisible(cs.get(0), 0);
+				return true;
+			}
+			int nci = Math.floorMod(at[0] + (k == 262 ? 1 : -1), cs.size());
+			Col c = cs.get(nci);
+			int mi = Math.min(at[1], c.mods().size() - 1);
+			kb = c.mods().get(mi);
+			keepVisible(c, mi);
+			return true;
+		}
+		if (kb != null && (k == 257 || k == 335 || k == 32)) { // Enter / Space: ac-kapat
+			Modules.toggle(kb);
+			return true;
+		}
+		if (kb != null && k == 69) { // E: ayarlarini ac-kapat (tuş "E")
+			expanded = expanded == kb ? null : kb;
+			return true;
+		}
+		return super.keyPressed(input);
 	}
 
 	@Override

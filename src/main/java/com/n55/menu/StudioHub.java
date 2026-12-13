@@ -28,6 +28,7 @@ public class StudioHub extends Win {
 		animOpts.add(new Opt.Bool("Menü açılış animasyonu", () -> c.animOpen, v -> c.animOpen = v));
 		animOpts.add(new Opt.Bool("Menü kapanış animasyonu", () -> c.animClose, v -> c.animClose = v));
 		animOpts.add(new Opt.Bool("Hover ve açma/kapama geçişleri", () -> c.animHover, v -> c.animHover = v));
+		animOpts.add(new Opt.Bool("Bildirim kayma animasyonu", () -> c.animNotify, v -> c.animNotify = v));
 		animOpts.add(new Opt.Num("Geçiş hızı", 0.5f, 2f, 0.1f, 1, "x", () -> c.animSpeed, v -> c.animSpeed = v));
 		animOpts.add(new Opt.Num("Animasyon yoğunluğu", 0f, 2f, 0.25f, 2, "x", () -> c.animIntensity, v -> c.animIntensity = v));
 		animOpts.add(new Opt.Bool("Nebula arka plan hareketi", () -> c.nebula, v -> c.nebula = v));
@@ -36,6 +37,7 @@ public class StudioHub extends Win {
 			c.animOpen = true;
 			c.animClose = true;
 			c.animHover = true;
+			c.animNotify = true;
 			c.animSpeed = 1f;
 			c.animIntensity = 1f;
 			c.nebula = true;
