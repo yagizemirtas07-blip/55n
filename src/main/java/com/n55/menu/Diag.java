@@ -64,6 +64,12 @@ public final class Diag {
 
 	static String report() {
 		StringBuilder b = new StringBuilder("55N tanilama raporu\n");
+		b.append("Java: ").append(System.getProperty("java.version")).append('\n');
+		b.append("Minecraft: ").append(net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("minecraft")
+			.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("bilinmiyor")).append('\n');
+		b.append("Fabric Loader: ").append(net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("fabricloader")
+			.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("bilinmiyor")).append('\n');
+		b.append("55N kod sürümü: Build-28\n");
 		b.append("Camera kancasi: ").append(hits("camera")).append('\n');
 		b.append("Bakis kancasi (freelook): ").append(hits("look")).append('\n');
 		b.append("Isim etiketi kancasi: ").append(hits("nametag")).append('\n');
