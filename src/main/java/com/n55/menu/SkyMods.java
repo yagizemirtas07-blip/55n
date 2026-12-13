@@ -374,10 +374,10 @@ final class SkyMods {
 			int interval = (int) (new int[] {100, 50, 33}[q] / Math.max(0.5f, N55Config.I.fxQuality));
 			if (still) interval = 1_000_000;
 			switch (kind) {
-				case 0 -> blackHole(ctx, t, this, col, al, br, den, pc, interval);
+				case 0 -> blackHole3d(ctx, w, h, t, this, col, al, br, den, pc);
 				case 1 -> aurora(ctx, w, h, t, col, al * br, den);
 				case 2 -> stars3d(ctx, w, h, t, col, al * br, den * pc);
-				case 3 -> galaxy(ctx, w, h, t, this, col, al * br, den, pc, interval);
+				case 3 -> galaxy3d(ctx, w, h, t, this, col, al * br, den, pc);
 				case 4 -> nebula(ctx, w, h, t, col, al * br, den, num("size") / 100f, pick("color") == 0, pc);
 				case 5 -> meteors(ctx, w, h, t, col, al * br, den * pc, num("size") / 100f, 1.0f);
 				case 6 -> meteors(ctx, w, h, t, col, al * br, den * pc * 0.25f, num("size") / 100f * 1.3f, 2.0f);
@@ -557,131 +557,71 @@ final class SkyMods {
 		}
 	}
 
-	private static void galaxy(DrawContext c, int w, int h, float t, SkyMod m, int col, float al, float den, float pc, int interval) {
-		if (!SkyLiveTex.ensure()) return;
+	private static final float[] G3 = new float[5 * 4500];
+
+	/** 3D spiral galaksi: SkyGeo3D'nin 3D yildiz diski, perspektif projeksiyonla. */
+	private static void galaxy3d(DrawContext c, int w, int h, float t, SkyMod m, int col, float al, float den, float pc) {
+		float size = m.num("size") / 100f;
 		float spin = m.num("spin");
-		float size = m.num("size") / 100f;
-		float tg = t * spin;
-		SkyLiveTex.galaxy(tg, 0.9f, interval);
 		float s = 60f * vPpd * size;
-		float cx = sX(m.num("dir") * vPpd);
-		float cy = sY((90f - m.num("elev")) * vPpd);
-		if (!vis(cx, cy, s)) return;
+		var cx0 = sX(m.num("dir") * vPpd);
+		if (!vis(cx0, sY((90f - m.num("elev")) * vPpd), s * 1.2f)) return;
+		int n = (int) Math.min(4200, 4200 * den * pc);
+		var eye = new double[] {eX, eY, eZ};
+		int k = SkyGeo3D.galaxy(G3, 4400, w, h, eye[0], eye[1], eye[2], m.num("dir"), m.num("elev"), size, t, spin, n);
 		boolean natural = m.pick("color") == 0;
-		float pulse = 0.92f + 0.08f * (float) Math.sin(t * 0.5f);
-		glow(c, (int) cx, (int) cy, (int) (s / 2), (int) (s * 0.3f), tint(false, col, Math.min(1f, al * 0.3f * pulse)));
-		tex(c, SkyLiveTex.GAL, (int) (cx - s / 2), (int) (cy - s / 2), (int) s, (int) s, SkyLive.Galaxy.N, SkyLive.Galaxy.N,
-			tint(natural, col, Math.min(1f, al * pulse)));
-		// merkezden yayilan isik
-		glow(c, (int) cx, (int) cy, (int) (s * 0.16f), (int) (s * 0.1f), a(0xFFFFE8C8, Math.min(1f, al * 0.5f * pulse)));
-		// galaksiyle birlikte (diferansiyel) donen yildiz kumeleri
-		float ca = (float) Math.cos(-0.4);
-		float sa = (float) Math.sin(-0.4);
-		int n = (int) (110 * den * pc);
-		for (int i = 0; i < n; i++) {
-			float r = (float) Math.pow(hash(i * 5 + 1), 0.7f) * 0.9f;
-			float th = hash(i * 3) * 6.2832f + tg * 0.42f / (0.12f + r);
-			float xr = r * (float) Math.cos(th);
-			float yp = r * (float) Math.sin(th) * 0.56f;
-			float px = xr * ca + yp * sa;
-			float py = -xr * sa + yp * ca;
-			float tw = 0.5f + 0.5f * (float) Math.sin(t * 2f + i);
-			int x = (int) (cx + px * s / 2);
-			int y = (int) (cy + py * s / 2);
-			fill(c, x, y, x + 1, y + 1, a(0xFFFFFFFF, al * (0.3f + 0.7f * tw)));
+		int warm = 0xFFE3B4;
+		for (int i = 0; i < k; i++) {
+			float x = G3[i * 5];
+			float y = G3[i * 5 + 1];
+			float inten = G3[i * 5 + 3];
+			float mix = G3[i * 5 + 4];
+			int tint = natural ? Theme.lerp(0x86A8FF, warm, mix) : Theme.lerp(col, 0xFFFFFF, mix * 0.5f);
+			fill(c, (int) x, (int) y, (int) x + 2, (int) y + 2, a(tint, Math.min(1f, al * inten)));
 		}
-		// uzak galaksiler
-		for (int k = 0; k < 4; k++) {
-			float gx = sX((m.num("dir") + 55f + hash(k * 7) * 250f) * vPpd);
-			float gy = sY((90f - (14f + hash(k * 11) * 60f)) * vPpd);
-			if (!vis(gx, gy, 20f)) continue;
-			int gr = 6 + (int) (hash(k * 13) * 8);
-			int tc = k % 2 == 0 ? 0xFFB8C8FF : 0xFFFFD6B0;
-			glow(c, (int) gx, (int) gy, gr, (int) (gr * 0.45f), a(tc, al * 0.55f));
-			glow(c, (int) gx, (int) gy, gr / 3 + 1, gr / 3 + 1, a(0xFFFFFFFF, al * 0.7f));
-		}
+		// merkez ve bulge
+		glow(c, (int) cx0, (int) sY((90f - m.num("elev")) * vPpd), (int) (s * 0.14f), (int) (s * 0.1f), a(0xFFFFE8C8, Math.min(1f, al * 0.6f)));
 	}
 
-	private static void meteors(DrawContext c, int w, int h, float t, int col, float al, float den, float size, float spd) {
-		int n = Math.max(1, (int) (6 * den * areaK(w, h) * 0.6f));
-		n = Math.min(n, 60);
-		for (int i = 0; i < n; i++) {
-			float period = 3.5f + hash(i * 5) * 4f;
-			float ph = ((t * spd + hash(i) * 20f) % period) / period;
-			if (ph > 0.35f) continue;
-			float p = ph / 0.35f;
-			int cycle = (int) ((t * spd + hash(i) * 20f) / period);
-			float sx = hash(i * 7 + cycle) * vP;
-			float sy = hash(i * 9 + cycle * 3) * vHd * 0.6f;
-			float x = sX(sx - p * vPpd * 14f);
-			float y = sY(sy + p * vPpd * 6.5f);
-			if (!vis(x, y, 90f)) continue;
-			int tail = Math.round(22 * size);
-			float fa = al * (1f - p * 0.5f);
-			glow(c, (int) x, (int) y, 9, 9, a(col, fa * 0.6f));
-			for (int k = 0; k < tail; k++) {
-				float f = 1f - k / (float) tail;
-				int px = (int) (x + k * 3f);
-				int py = (int) (y - k * 1.8f);
-				fill(c, px, py, px + 2, py + 2, a(k == 0 ? 0xFFFFFFFF : col, fa * f));
-			}
-		}
-	}
-
-	private static void dust(DrawContext c, int w, int h, float t, int col, float al, float den, float size) {
-		int n = (int) Math.min(900, 80 * den * areaK(w, h));
-		for (int i = 0; i < n; i++) {
-			float depth = 1f + hash(i * 19) * 0.35f; // yakin zerreler kamerayla daha cok kayar (paralaks)
-			float sx = hash(i * 3) * vP + t * 3f * (0.3f + hash(i));
-			float sy = hash(i * 5) * vHd + (float) Math.sin(t * 0.5 + i) * 6f;
-			float x = vW / 2f + wrapC(sx - vCamX * depth, vP);
-			float y = vH / 2f + wrapC(sy - vCamY * depth, vHd);
-			if (!vis(x, y, 4f)) continue;
-			float tw = (float) Math.sin(t * 2 + i * 1.3f);
-			tw = 0.4f + 0.6f * tw * tw;
-			int s = Math.max(1, Math.round(size * (depth > 1.2f ? 1.5f : 1f)));
-			fill(c, (int) x, (int) y, (int) x + s, (int) y + s, a(col, al * tw));
-		}
-	}
-
-	private static void blackHole(DrawContext c, float t, SkyMod m, int col, float al, float br, float den, float pc, int interval) {
-		if (!SkyLiveTex.ensure()) return;
+	/** 3D kara delik: donen akresyon diski (on/arka), foton halkasi ve golge. */
+	private static void blackHole3d(DrawContext c, int w, int h, float t, SkyMod m, int col, float al, float br, float den, float pc) {
 		float size = m.num("size") / 100f;
-		float r = 4.5f * vPpd * size;
-		float cx = sX(m.num("dir") * vPpd);
-		float cy = sY((90f - m.num("elev")) * vPpd);
-		float ext = SkyLive.BlackHole.EXT * r;
-		if (!vis(cx, cy, ext * 1.4f)) return;
+		float speed = m.num("rot");
 		int col2 = color(m.pick("color2"));
-		float rot = m.num("rot");
 		float ringI = m.num("ring") / 100f;
 		float haloI = m.num("halo") / 100f;
 		boolean disk = m.flag("showdisk");
-		SkyLiveTex.blackHole(t * rot, 0.85f, Math.min(1.5f, ringI), haloI, disk, m.flag("showring"), col, col2, interval);
+		boolean ring = m.flag("showring");
+		int n = disk ? (int) Math.min(2400, 2400 * den * pc) : 0;
+		var eye = new double[] {eX, eY, eZ};
+		int k = SkyGeo3D.blackHole(G3, 2700, w, h, eye[0], eye[1], eye[2], m.num("dir"), m.num("elev"), size, t, speed, n);
+		if (k == 0 && SkyGeo3D.bhR == 0) return;
+		float cx = (float) SkyGeo3D.bhCx;
+		float cy = (float) SkyGeo3D.bhCy;
+		float r = (float) SkyGeo3D.bhR;
 		float pulse = 0.9f + 0.1f * (float) Math.sin(t * 1.1f);
 		if (m.flag("showhalo")) {
-			glow(c, (int) cx, (int) cy, (int) (r * 8f), (int) (r * 6.5f), a(col, Math.min(1f, al * br * haloI * 0.4f * pulse)));
-			glow(c, (int) cx, (int) cy, (int) (r * 4.6f), (int) (r * 3.4f), a(Theme.lerp(col, col2, 0.5f), Math.min(1f, al * br * haloI * 0.32f * pulse)));
+			glow(c, (int) cx, (int) cy, (int) (r * 2.6f), (int) (r * 2.2f), a(col, Math.min(1f, al * br * haloI * 0.35f * pulse)));
 		}
-		int n = (int) (150 * den * pc);
-		// arka parcaciklar (olay ufkunun arkasinda)
-		for (int pass = 0; pass < 2; pass++) {
-			if (pass == 1) {
-				float ta = Math.min(1f, al * 1.25f);
-				tex(c, SkyLiveTex.BH, (int) (cx - ext), (int) (cy - ext), (int) (ext * 2), (int) (ext * 2),
-					SkyLive.BlackHole.N, SkyLive.BlackHole.N, a(0xFFFFFFFF, ta));
+		// once arka parcaciklar, sonra golge ve on parcaciklar: 3D sirayla basit cizim
+		for (int i = 0; i < k; i++) {
+			float x = G3[i * 5];
+			float y = G3[i * 5 + 1];
+			float inten = G3[i * 5 + 3] * br;
+			float mix = G3[i * 5 + 4];
+			if (mix < 0f) {
+				if (!ring) continue;
+				float ra = Math.min(1f, al * ringI * 1.2f * pulse);
+				fill(c, (int) x, (int) y, (int) x + 2, (int) y + 2, a(Theme.lerp(0xFFFFE9CC, col, 0.15f), ra));
+			} else {
+				fill(c, (int) x, (int) y, (int) x + 2, (int) y + 2, a(Theme.lerp(col2, col, mix), Math.min(1f, al * inten * 1.2f)));
 			}
-			for (int i = 0; i < n; i++) {
-				float k = hash(i);
-				float rr = r * (1.5f + k * 3.4f);
-				float ang = hash(i + 77) * 6.2832f + t * rot * 1.15f * (float) Math.pow(rr / r / 1.5f, -1.5);
-				float sy = (float) Math.sin(ang);
-				if ((sy > 0) != (pass == 1)) continue;
-				int x = (int) (cx + Math.cos(ang) * rr);
-				int y = (int) (cy + sy * rr * 0.32f + Math.sin(t * 0.7 + i) * 1.5f);
-				float tw = 0.5f + 0.5f * (float) Math.sin(t * 3f + i * 1.7f);
-				fill(c, x, y, x + 2, y + 1, a(Theme.lerp(col2, 0xFFFFFFFF, 0.3f * tw), al * br * (1f - k * 0.5f)));
-			}
+		}
+		// golge: tamamen siyah daire (satir satir yatay doldurma)
+		int rr = Math.round(r);
+		for (int dy = -rr; dy <= rr; dy++) {
+			int span = (int) Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
+			fill(c, (int) cx - span, (int) cy + dy, (int) cx + span + 1, (int) cy + dy + 1, 0xFF000000);
 		}
 	}
 }
