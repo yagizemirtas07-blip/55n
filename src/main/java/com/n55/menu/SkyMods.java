@@ -317,6 +317,10 @@ final class SkyMods {
 			addBool("lookup", "Sadece yukarı bakınca", true);
 			addBool("night", "Sadece gece", false);
 			opts.add(new Opt.Action("Önizleme", () -> MinecraftClient.getInstance().setScreen(new SkyPreviewScreen(this))));
+			java.util.Set<String> basic = java.util.Set.of("Renk profili", "Boyut", "Hareket hızı", "Dönüş hızı", "Yoğunluk",
+				"Parlaklık", "Saydamlık", "Animasyon kalitesi", "Animasyon", "Sadece yukarı bakınca", "Sadece gece",
+				"Parçacık sayısı", "Yön (derece)", "Yükseklik (derece)", "Önizleme");
+			for (Opt o : opts) o.adv = !basic.contains(o.label);
 		}
 
 		float dirDeg() {

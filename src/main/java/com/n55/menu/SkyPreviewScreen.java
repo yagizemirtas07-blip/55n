@@ -93,12 +93,12 @@ public class SkyPreviewScreen extends Win {
 		int oy0 = by + 50;
 		int viewH = h - 50;
 		int total = 0;
-		for (Opt o : mod.opts) total += o.height() + 6;
+		for (Opt o : mod.visibleOpts()) total += o.height() + 6;
 		maxScroll = Math.max(0, total - viewH);
 		scroll = Math.max(0, Math.min(scroll, maxScroll));
 		int oy = oy0 - scroll;
 		ctx.enableScissor(x - 2, oy0, x + w + 2, oy0 + viewH);
-		for (Opt o : mod.opts) {
+		for (Opt o : mod.visibleOpts()) {
 			int oh = o.height();
 			if (oy + oh >= oy0 && oy <= oy0 + viewH) {
 				boolean hov = my >= oy0 && my < oy0 + viewH && in(x, oy, w, oh, mx, my);

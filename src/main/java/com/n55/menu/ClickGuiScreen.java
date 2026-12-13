@@ -677,12 +677,12 @@ public class ClickGuiScreen extends Screen {
 		top += 14;
 		int vh3 = Math.max(0, bottom - top);
 		int total = 0;
-		for (Opt o : m.opts) total += o.height() + 5;
+		for (Opt o : m.visibleOpts()) total += o.height() + 5;
 		dmax = Math.max(0, total - vh3);
 		dscroll = Math.max(0, Math.min(dscroll, dmax));
 		int oy = top - dscroll;
 		ctx.enableScissor(dx + 2, top, dx + dw - 2, bottom);
-		for (Opt o : m.opts) {
+		for (Opt o : m.visibleOpts()) {
 			int h = o.height();
 			if (oy + h >= top && oy <= bottom) {
 				boolean oh = live && my >= top && my < bottom && in(dx + 12, oy, dw - 24, h, mx, my);

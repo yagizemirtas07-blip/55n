@@ -17,6 +17,14 @@ abstract class Mod {
 	final boolean defaultOn;
 	final List<Opt> opts = new ArrayList<>();
 
+	/** Gelismis ayarlar kapaliyken gelismis secenekleri gizler. */
+	List<Opt> visibleOpts() {
+		boolean adv = N55Config.I.flags.getOrDefault("ui.advanced", false);
+		List<Opt> out = new ArrayList<>();
+		for (Opt o : opts) if (adv || !o.adv) out.add(o);
+		return out;
+	}
+
 	private final Map<String, Boolean> boolDef = new HashMap<>();
 	private final Map<String, Float> numDef = new HashMap<>();
 	private final Map<String, Integer> pickDef = new HashMap<>();

@@ -13,6 +13,8 @@ import java.util.function.Supplier;
 /** Menudeki bir ayar satiri (anahtar, kaydirici, secim, dugme). */
 abstract class Opt {
 	final String label;
+	/** Gelismis ayar: yalniz "Gelismis ayarlar" acikken gorunur. */
+	boolean adv;
 
 	Opt(String label) {
 		this.label = label;

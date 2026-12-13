@@ -109,7 +109,7 @@ public class PanelScreen extends Screen {
 
 	private List<Opt> optsOf(Mod m) {
 		return optCache.computeIfAbsent(m, mod -> {
-			List<Opt> l = new ArrayList<>(mod.opts);
+			List<Opt> l = new ArrayList<>(mod.visibleOpts());
 			l.add(new Opt.Action("Tuş ata (Tuşlar ekranı)", () -> client.setScreen(new KeybindScreen())));
 			l.add(new Opt.Action("Ayarları sıfırla", () -> {
 				mod.resetSettings();
