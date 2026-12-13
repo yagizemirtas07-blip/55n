@@ -19,7 +19,7 @@ public abstract class EntityRendererMixin {
 		try {
 			if (NameTagFx.begin(state, matrices)) ci.cancel();
 		} catch (RuntimeException e) {
-			System.err.println("[55N Menu] NameTag hatasi: " + e);
+			com.n55.menu.Diag.error("Isim etiketi kancasi", e);
 		}
 	}
 
@@ -29,7 +29,7 @@ public abstract class EntityRendererMixin {
 		try {
 			NameTagFx.end(state, matrices);
 		} catch (RuntimeException e) {
-			System.err.println("[55N Menu] NameTag hatasi: " + e);
+			com.n55.menu.Diag.error("Isim etiketi kancasi", e);
 		}
 	}
 }

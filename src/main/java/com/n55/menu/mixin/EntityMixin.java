@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EntityMixin {
 	@Inject(method = "changeLookDirection", at = @At("HEAD"), cancellable = true)
 	private void n55$freelook(double dx, double dy, CallbackInfo ci) {
+		com.n55.menu.Diag.hit("look");
 		if (Freelook.active && (Object) this == MinecraftClient.getInstance().player) {
 			Freelook.turn(dx, dy);
 			ci.cancel();

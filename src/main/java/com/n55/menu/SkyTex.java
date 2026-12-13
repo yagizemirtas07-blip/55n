@@ -25,6 +25,10 @@ final class SkyTex {
 	private static boolean ready;
 	private static boolean failed;
 
+	static String status() {
+		return ready ? "hazir" : (failed ? "HATA (kurulamadi)" : "henuz istenmedi");
+	}
+
 	static boolean ensure() {
 		if (ready) return true;
 		if (failed) return false;
@@ -38,7 +42,7 @@ final class SkyTex {
 			ready = true;
 		} catch (Throwable e) {
 			failed = true;
-			System.err.println("[55N Menu] Gokyuzu dokulari uretilemedi: " + e);
+			Diag.error("Gokyuzu dokulari", e);
 		}
 		return ready;
 	}

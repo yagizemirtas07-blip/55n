@@ -128,7 +128,13 @@ final class Modules {
 	}
 
 	static void tick(MinecraftClient mc) {
-		for (Mod m : ALL) m.tick(mc);
+		for (Mod m : ALL) {
+			try {
+				m.tick(mc);
+			} catch (Throwable t) {
+				Diag.modFail(m, "tick", t);
+			}
+		}
 	}
 
 	private static SkyMods.SkyMod[] regSky() {
@@ -147,12 +153,16 @@ final class Modules {
 		long t0 = System.nanoTime();
 		try {
 			SkyMods.updateMask(mc, mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight());
-			for (SkyMods.SkyMod sm : SKY) {
-				if (sm.enabled()) sm.overlay(ctx, mc);
+		} catch (Throwable e) {
+			Diag.error("Gokyuzu maskesi", e);
+		}
+		for (SkyMods.SkyMod sm : SKY) {
+			if (!sm.enabled()) continue;
+			try {
+				sm.overlay(ctx, mc);
+			} catch (Throwable e) {
+				Diag.modFail(sm, "cizim", e);
 			}
-		} catch (RuntimeException e) {
-			System.err.println("[55N Menu] Gokyuzu efekti hatasi, efektler kapatildi: " + e);
-			for (SkyMods.SkyMod sm : SKY) sm.setEnabled(false);
 		}
 		SkyMods.costMs += ((System.nanoTime() - t0) / 1_000_000.0 - SkyMods.costMs) * 0.05;
 	}
@@ -163,10 +173,18 @@ final class Modules {
 		if (mc.currentScreen instanceof HudEditScreen) return;
 		for (Mod m : ALL) {
 			if (!m.enabled() || m instanceof SkyMods.SkyMod) continue;
-			if (m instanceof HudMod h) h.render(ctx, mc);
-			m.overlay(ctx, mc);
+			try {
+				if (m instanceof HudMod h) h.render(ctx, mc);
+				m.overlay(ctx, mc);
+			} catch (Throwable t) {
+				Diag.modFail(m, "cizim", t);
+			}
 		}
-		Notify.render(ctx, mc);
+		try {
+			Notify.render(ctx, mc);
+		} catch (Throwable t) {
+			Diag.error("Bildirimler", t);
+		}
 	}
 
 	// =====================================================================

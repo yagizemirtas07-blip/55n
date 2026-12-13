@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class CameraMixin {
 	@ModifyVariable(method = "setRotation", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private float n55$yaw(float yaw) {
+		com.n55.menu.Diag.hit("camera");
 		return Freelook.active ? Freelook.yaw : yaw;
 	}
 

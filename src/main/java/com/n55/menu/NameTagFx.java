@@ -26,6 +26,7 @@ public final class NameTagFx {
 	/** Mixin HEAD: true donerse etiket hic cizilmez (yalnizca "en fazla mesafe" asildiginda). */
 	public static boolean begin(EntityRenderState state, MatrixStack matrices) {
 		pushed = false;
+		Diag.hit("nametag");
 		NameTagMod m = mod();
 		if (m == null || !m.enabled() || !(state instanceof PlayerEntityRenderState ps)) return false;
 		double dist = Math.sqrt(Math.max(0.0, ps.squaredDistanceToCamera));

@@ -26,6 +26,10 @@ final class SkyLiveTex {
 	private static boolean ready;
 	private static boolean failed;
 
+	static String status() {
+		return ready ? "hazir" : (failed ? "HATA (kurulamadi)" : "henuz istenmedi");
+	}
+
 	static boolean ensure() {
 		if (ready) return true;
 		if (failed) return false;
@@ -50,7 +54,7 @@ final class SkyLiveTex {
 			ready = true;
 		} catch (Throwable e) {
 			failed = true;
-			System.err.println("[55N Menu] Canli gokyuzu dokulari kurulamadi: " + e);
+			Diag.error("Canli gokyuzu dokulari", e);
 		}
 		return ready;
 	}
