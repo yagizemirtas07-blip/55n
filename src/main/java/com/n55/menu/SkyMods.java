@@ -557,6 +557,48 @@ final class SkyMods {
 		}
 	}
 
+	private static void meteors(DrawContext c, int w, int h, float t, int col, float al, float den, float size, float spd) {
+		int n = Math.max(1, (int) (6 * den * areaK(w, h) * 0.6f));
+		n = Math.min(n, 60);
+		for (int i = 0; i < n; i++) {
+			float period = 3.5f + hash(i * 5) * 4f;
+			float ph = ((t * spd + hash(i) * 20f) % period) / period;
+			if (ph > 0.35f) continue;
+			float p = ph / 0.35f;
+			int cycle = (int) ((t * spd + hash(i) * 20f) / period);
+			float sx = hash(i * 7 + cycle) * vP;
+			float sy = hash(i * 9 + cycle * 3) * vHd * 0.6f;
+			float x = sX(sx - p * vPpd * 14f);
+			float y = sY(sy + p * vPpd * 6.5f);
+			if (!vis(x, y, 90f)) continue;
+			int tail = Math.round(22 * size);
+			float fa = al * (1f - p * 0.5f);
+			glow(c, (int) x, (int) y, 9, 9, a(col, fa * 0.6f));
+			for (int k = 0; k < tail; k++) {
+				float f = 1f - k / (float) tail;
+				int px = (int) (x + k * 3f);
+				int py = (int) (y - k * 1.8f);
+				fill(c, px, py, px + 2, py + 2, a(k == 0 ? 0xFFFFFFFF : col, fa * f));
+			}
+		}
+	}
+
+	private static void dust(DrawContext c, int w, int h, float t, int col, float al, float den, float size) {
+		int n = (int) Math.min(900, 80 * den * areaK(w, h));
+		for (int i = 0; i < n; i++) {
+			float depth = 1f + hash(i * 19) * 0.35f; // yakin zerreler kamerayla daha cok kayar (paralaks)
+			float sx = hash(i * 3) * vP + t * 3f * (0.3f + hash(i));
+			float sy = hash(i * 5) * vHd + (float) Math.sin(t * 0.5 + i) * 6f;
+			float x = vW / 2f + wrapC(sx - vCamX * depth, vP);
+			float y = vH / 2f + wrapC(sy - vCamY * depth, vHd);
+			if (!vis(x, y, 4f)) continue;
+			float tw = (float) Math.sin(t * 2 + i * 1.3f);
+			tw = 0.4f + 0.6f * tw * tw;
+			int s = Math.max(1, Math.round(size * (depth > 1.2f ? 1.5f : 1f)));
+			fill(c, (int) x, (int) y, (int) x + s, (int) y + s, a(col, al * tw));
+		}
+	}
+
 	private static final float[] G3 = new float[5 * 4500];
 
 	/** 3D spiral galaksi: SkyGeo3D'nin 3D yildiz diski, perspektif projeksiyonla. */
