@@ -236,6 +236,10 @@ final class SkyMods {
 	private static float vPpd = 3f;
 	private static float vCamX;
 	private static float vCamY;
+	/** Gozlemci (oyuncu goz) konumu; 3D yildiz/toz paralaksi icin. Onizlemede 0. */
+	private static double eX;
+	private static double eY;
+	private static double eZ;
 
 	private static void view(int w, int h, double fov, float yaw, float pitch) {
 		vW = w;
@@ -245,6 +249,7 @@ final class SkyMods {
 		vHd = Math.max(90f * vPpd, h + 64f);
 		vCamX = yaw * vPpd;
 		vCamY = (90f + pitch) * vPpd;
+		SkyProj.camera(yaw, pitch, fov, w, h);
 	}
 
 	private static float wrapC(float v, float period) {
@@ -330,6 +335,10 @@ final class SkyMods {
 			}
 			if (g < 0.02f) return;
 			var cam = mc.gameRenderer.getCamera();
+			var eye = mc.player.getEyePos();
+			eX = eye.x;
+			eY = eye.y;
+			eZ = eye.z;
 			view(mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight(), mc.options.getFov().getValue(), cam.getYaw(), cam.getPitch());
 			masking = true;
 			try {
@@ -341,6 +350,9 @@ final class SkyMods {
 
 		/** Onizleme: kamera yok; nesne varsa ona bakar, yoksa sabit bir yone. */
 		void paint(DrawContext ctx, int w, int h, float g) {
+			eX = 0;
+			eY = 0;
+			eZ = 0;
 			float yaw = kind == 0 || kind == 3 ? dirDeg() : 0f;
 			float pitch = kind == 0 || kind == 3 ? -num("elev") : -45f;
 			view(w, h, 70.0, yaw, pitch);
@@ -364,12 +376,12 @@ final class SkyMods {
 			switch (kind) {
 				case 0 -> blackHole(ctx, t, this, col, al, br, den, pc, interval);
 				case 1 -> aurora(ctx, w, h, t, col, al * br, den);
-				case 2 -> stars(ctx, w, h, t, col, al * br, den * pc);
+				case 2 -> stars3d(ctx, w, h, t, col, al * br, den * pc);
 				case 3 -> galaxy(ctx, w, h, t, this, col, al * br, den, pc, interval);
 				case 4 -> nebula(ctx, w, h, t, col, al * br, den, num("size") / 100f, pick("color") == 0, pc);
 				case 5 -> meteors(ctx, w, h, t, col, al * br, den * pc, num("size") / 100f, 1.0f);
 				case 6 -> meteors(ctx, w, h, t, col, al * br, den * pc * 0.25f, num("size") / 100f * 1.3f, 2.0f);
-				case 7 -> dust(ctx, w, h, t, col, al * br, den * pc, num("size") / 100f);
+				case 7 -> dust3d(ctx, w, h, t, col, al * br, den * pc, num("size") / 100f);
 				default -> clouds(ctx, w, h, t, col, al * br, num("size") / 100f);
 			}
 		}
@@ -397,6 +409,60 @@ final class SkyMods {
 			fill(c, px, py, px + s, py + s, a(tint, al * tw * layer));
 			if (layer > 0.93f) glow(c, px, py, 7, 7, a(tint, al * tw * 0.35f));
 		}
+	}
+
+	/** 3D yildizlar: her yildizin dunyada bir yonu ve uzakligi var; gozlemci kayinca yakinlar paralaksla kayar. */
+	private static void stars3d(DrawContext c, int w, int h, float t, int col, float al, float den) {
+		int n = (int) Math.min(2600, 260 * den * areaK(w, h));
+		int[] tints = {0xFFFFFFFF, 0xFFFFE9C4, 0xFFC4D8FF};
+		for (int i = 0; i < n; i++) {
+			float u = hash(i * 3) * 2f - 1f;
+			float ph = hash(i * 5 + 2) * 6.2832f;
+			float rr = (float) Math.sqrt(Math.max(0f, 1f - u * u));
+			float dist = 220f + hash(i * 7 + 1) * 520f;
+			double px = rr * Math.cos(ph) * dist - eX;
+			double py = u * dist - eY;
+			double pz = rr * Math.sin(ph) * dist - eZ;
+			double[] s = SkyProj.project(px, py, pz);
+			if (s == null || !vis((float) s[0], (float) s[1], 8f)) continue;
+			float depthK = (float) Math.min(1.0, 320.0 / s[2]);
+			float tw = 0.55f + 0.45f * (float) Math.sin(t * (1.5f + hash(i + 9) * 2f) + i);
+			int sz = hash(i * 13) > 0.92f ? 2 : 1;
+			int tint = hash(i * 17) > 0.7f ? tints[i % 3] : col;
+			int x = (int) s[0];
+			int y = (int) s[1];
+			fill(c, x, y, x + sz, y + sz, a(tint, al * tw * (0.4f + 0.6f * depthK)));
+			if (sz == 2) glow(c, x, y, 7, 7, a(tint, al * tw * 0.3f));
+		}
+	}
+
+	/** 3D toz: kamera etrafinda 80 blokluk kutuda, kendi derinligiyle; yakin zerreler belirgin ve buyuk, uzak olanlar soluk. */
+	private static void dust3d(DrawContext c, int w, int h, float t, int col, float al, float den, float size) {
+		int n = (int) Math.min(900, 90 * den * areaK(w, h));
+		for (int i = 0; i < n; i++) {
+			double vx = (hash(i * 3) * 80.0 + t * (0.2 + hash(i) * 0.4)) % 80.0;
+			double vy = hash(i * 5) * 80.0 + Math.sin(t * 0.5 + i) * 1.5;
+			double vz = hash(i * 7 + 3) * 80.0;
+			double rx = wrap80(vx - eX);
+			double ry = wrap80(vy - eY);
+			double rz = wrap80(vz - eZ);
+			double[] s = SkyProj.project(rx, ry, rz);
+			if (s == null || s[2] > 60 || !vis((float) s[0], (float) s[1], 4f)) continue;
+			float fade = (float) Math.max(0.0, Math.min(1.0, (60.0 - s[2]) / 50.0));
+			float tw = (float) Math.sin(t * 2 + i * 1.3f);
+			tw = 0.4f + 0.6f * tw * tw;
+			int sz = Math.max(1, Math.round(size * (float) Math.min(2.0, 14.0 / s[2])));
+			int x = (int) s[0];
+			int y = (int) s[1];
+			fill(c, x, y, x + sz, y + sz, a(col, al * tw * fade));
+		}
+	}
+
+	private static double wrap80(double v) {
+		double d = v % 80.0;
+		if (d < -40.0) d += 80.0;
+		else if (d >= 40.0) d -= 80.0;
+		return d;
 	}
 
 	private static void aurora(DrawContext c, int w, int h, float t, int col, float al, float den) {
