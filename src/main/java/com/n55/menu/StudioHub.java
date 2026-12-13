@@ -173,7 +173,8 @@ public class StudioHub extends Win {
 		bx = btn(ctx, bx, by, "Yardım", mx, my, false, b -> client.setScreen(new HelpScreen()));
 		bx = btn(ctx, bx, by, "Performans", mx, my, false, b -> client.setScreen(new PerfScreen()));
 		bx = btn(ctx, bx, by, "Eklentiler", mx, my, false, b -> client.setScreen(new AddonScreen()));
-		btn(ctx, bx, by, "Tuşlar", mx, my, false, b -> client.setScreen(new KeybindScreen()));
+		bx = btn(ctx, bx, by, "Tuşlar", mx, my, false, b -> client.setScreen(new KeybindScreen()));
+		btn(ctx, bx, by, "İsim etiketi", mx, my, false, b -> client.setScreen(new NameTagScreen()));
 		List<Opt> o = List.of(
 			new Opt.Num("Menü ölçeği", 0.8f, 2f, 0.05f, 2, "x", () -> N55Config.I.uiScale, v -> N55Config.I.uiScale = v),
 			new Opt.Num("Sütun genişliği (PANEL)", 120, 200, 2, 0, " px", () -> N55Config.I.colW, v -> N55Config.I.colW = v),

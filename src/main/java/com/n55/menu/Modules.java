@@ -59,6 +59,7 @@ final class Modules {
 	static final ToggleSprintMod SPRINT = reg(new ToggleSprintMod());
 	static final ChatTimeMod CHATTIME = reg(new ChatTimeMod());
 	static final MoreMods.ArmorWarnMod ARMORWARN = reg(new MoreMods.ArmorWarnMod());
+	static final NameTagMod NAMETAG = reg(new NameTagMod());
 	static final SkyMods.SkyMod[] SKY = regSky();
 
 	private Modules() {
@@ -143,6 +144,7 @@ final class Modules {
 		boolean any = false;
 		for (SkyMods.SkyMod sm : SKY) if (sm.enabled()) any = true;
 		if (!any) return;
+		long t0 = System.nanoTime();
 		try {
 			SkyMods.updateMask(mc, mc.getWindow().getScaledWidth(), mc.getWindow().getScaledHeight());
 			for (SkyMods.SkyMod sm : SKY) {
@@ -152,6 +154,7 @@ final class Modules {
 			System.err.println("[55N Menu] Gokyuzu efekti hatasi, efektler kapatildi: " + e);
 			for (SkyMods.SkyMod sm : SKY) sm.setEnabled(false);
 		}
+		SkyMods.costMs += ((System.nanoTime() - t0) / 1_000_000.0 - SkyMods.costMs) * 0.05;
 	}
 
 	static void renderHud(DrawContext ctx) {

@@ -31,6 +31,8 @@ final class SkyMods {
 	private static int epoch = 1;
 	private static net.minecraft.util.math.Vec3d epochEye = net.minecraft.util.math.Vec3d.ZERO;
 	private static boolean masking;
+	/** Olculen: gokyuzu efektlerinin kare basina ortalama CPU suresi (ms, ussel ortalama). */
+	static volatile double costMs;
 	private static int gw;
 	private static int gh;
 	private static float[] cov = new float[0];
@@ -249,6 +251,7 @@ final class SkyMods {
 				addBool("showring", "Foton halkası", true);
 				addBool("showhalo", "Işık halesi", true);
 			}
+			addChoice("quality", "Kalite", new String[] {"Düşük", "Orta", "Yüksek"}, 1);
 			addBool("anim", "Animasyon", true);
 			addBool("lookup", "Sadece yukarı bakınca", true);
 			addBool("night", "Sadece gece", false);
@@ -282,7 +285,7 @@ final class SkyMods {
 			float al = num("opacity") / 100f * g * N55Config.I.skyOpacity;
 			float br = num("bright") / 100f;
 			float size = num("size") / 100f;
-			float den = num("density") / 100f * N55Config.I.fxQuality;
+			float den = num("density") / 100f * N55Config.I.fxQuality * new float[] {0.5f, 1f, 1.5f}[Math.max(0, Math.min(2, pick("quality")))];
 			switch (kind) {
 				case 0 -> blackHole(ctx, w, h, t, this, col, al, br, size, den);
 				case 1 -> aurora(ctx, w, h, t, col, al * br, den, size);

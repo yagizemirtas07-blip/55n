@@ -132,5 +132,8 @@ public class PerfScreen extends Win {
 		for (SkyMods.SkyMod sm : Modules.SKY) if (sm.enabled()) act++;
 		String info = "Efekt kalitesi " + Math.round(N55Config.I.fxQuality * 100) + "%  ·  Aktif gökyüzü efekti: " + act;
 		ctx.drawText(textRenderer, info, x, py + 28, Ui.MUTED, false);
+		String cost = act == 0 ? "Gökyüzü efekt maliyeti: efekt kapalı"
+			: String.format("Gökyüzü efekt maliyeti (ölçülen CPU): %.2f ms/kare", SkyMods.costMs);
+		ctx.drawText(textRenderer, cost, x, py + 42, Theme.secondary(), false);
 	}
 }

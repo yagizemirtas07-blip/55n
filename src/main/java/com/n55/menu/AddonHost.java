@@ -44,7 +44,20 @@ final class AddonHost {
 		System.out.println("[55N Menu] " + s);
 	}
 
+	/** Dahili ornek eklenti: ayni API yolunu kullanir, boylece Addon sistemi eklenti olmadan da denenebilir. */
+	private static void loadBuiltin(N55Addon addon) {
+		Info info = new Info(addon, "n55menu (dahili)");
+		ADDONS.add(info);
+		try {
+			if (!info.wantsEnabled()) info.state = State.DISABLED;
+			addon.onLoad(new Ctx(info));
+		} catch (Throwable t) {
+			fail(info, "onLoad hatasi: " + t);
+		}
+	}
+
 	static void loadAll() {
+		loadBuiltin(new SampleAddon());
 		try {
 			var containers = FabricLoader.getInstance().getEntrypointContainers("n55menu-addon", N55Addon.class);
 			for (var c : containers) {
