@@ -276,10 +276,26 @@ final class MoreMods {
 			addNum("pitch", "Dikey sınır", 30, 90, 5, 90, 0, "°");
 			addBool("invert", "Dikeyi ters çevir", false);
 			addBool("third", "3. şahıs kamera", true);
+			addBool("ease", "Bırakınca yumuşak dön", true);
+			addBool("indicator", "Ekranda göstergeyi göster", true);
+		}
+
+		@Override
+		void overlay(net.minecraft.client.gui.DrawContext ctx, MinecraftClient mc) {
+			if (!active || !flag("indicator") || mc.currentScreen != null) return;
+			String t = "FREELOOK";
+			int tw = mc.textRenderer.getWidth(t);
+			int w = tw + 16;
+			int x = (mc.getWindow().getScaledWidth() - w) / 2;
+			int y = 8;
+			ctx.fill(x, y, x + w, y + 14, 0xCC0B0D12);
+			ctx.fill(x, y, x + w, y + 1, 0xFF2F7BFF);
+			ctx.drawText(mc.textRenderer, t, x + 8, y + 3, 0xFFE9ECF3, false);
 		}
 
 		@Override
 		void tick(MinecraftClient mc) {
+			Freelook.tick();
 			boolean want = false;
 			if (mc.player != null && mc.currentScreen == null && enabled() && N55Mod.freelookKey != null) {
 				if (pick("mode") == 1) {
@@ -302,7 +318,7 @@ final class MoreMods {
 				}
 				active = true;
 			} else if (!want && active) {
-				Freelook.stop();
+				Freelook.stop(flag("ease"));
 				if (saved != null) {
 					mc.options.setPerspective(saved);
 					saved = null;

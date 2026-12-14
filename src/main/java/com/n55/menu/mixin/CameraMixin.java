@@ -11,11 +11,11 @@ public abstract class CameraMixin {
 	@ModifyVariable(method = "setRotation", at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private float n55$yaw(float yaw) {
 		com.n55.menu.Diag.hit("camera");
-		return Freelook.active ? Freelook.yaw : yaw;
+		return Freelook.cameraYaw(yaw);
 	}
 
 	@ModifyVariable(method = "setRotation", at = @At("HEAD"), argsOnly = true, ordinal = 1)
 	private float n55$pitch(float pitch) {
-		return Freelook.active ? Freelook.pitch : pitch;
+		return Freelook.cameraPitch(pitch);
 	}
 }
