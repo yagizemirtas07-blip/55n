@@ -76,6 +76,34 @@ final class SkyCanvas {
 		}
 	}
 
+	/** Yumusak daire (radyal dusum); bulut puflari icin. */
+	void soft(int cx, int cy, int r, int argb) {
+		int a0 = (argb >>> 24) & 255;
+		if (a0 == 0 || r <= 0) return;
+		float m = SkyMods.maskAlpha(cx, cy);
+		if (m < 0.06f) return;
+		int x0 = Math.max(0, (int) ((cx - r) * scale));
+		int y0 = Math.max(0, (int) ((cy - r) * scale));
+		int x1 = Math.min(cw, (int) Math.ceil((cx + r) * scale));
+		int y1 = Math.min(ch, (int) Math.ceil((cy + r) * scale));
+		float sx = cx * scale;
+		float sy = cy * scale;
+		float rs = r * scale;
+		for (int yy = y0; yy < y1; yy++) {
+			for (int xx = x0; xx < x1; xx++) {
+				float dx = (xx + 0.5f - sx) / rs;
+				float dy = (yy + 0.5f - sy) / rs;
+				float d2 = dx * dx + dy * dy;
+				if (d2 >= 1f) continue;
+				float f = 1f - d2;
+				int a = Math.min(255, (int) (a0 * m * f * f));
+				int i = yy * cw + xx;
+				int prev = px[i] >>> 24;
+				if (a > prev) px[i] = (argb & 0xFFFFFF) | (a << 24);
+			}
+		}
+	}
+
 	/** Kareyi dokuya yukler (tek GPU yuklemesi). */
 	void commit(long now) {
 		if (img == null) return;

@@ -137,6 +137,7 @@ final class SkyMods {
 	static final SkyCanvas CV_DUST = new SkyCanvas("dust", 0.5f);
 	static final SkyCanvas CV_GAL = new SkyCanvas("gal", 0.5f);
 	static final SkyCanvas CV_BH = new SkyCanvas("bh", 0.5f);
+	static final SkyCanvas CV_CLOUD = new SkyCanvas("cloud", 0.5f);
 
 	private static void fill(DrawContext c, int x1, int y1, int x2, int y2, int col) {
 		if (!masking) {
@@ -401,7 +402,7 @@ final class SkyMods {
 				case 5 -> meteors(ctx, w, h, t, col, al * br, den * pc, num("size") / 100f, 1.0f);
 				case 6 -> meteors(ctx, w, h, t, col, al * br, den * pc * 0.25f, num("size") / 100f * 1.3f, 2.0f);
 				case 7 -> dust3d(ctx, w, h, t, col, al * br, den * pc, num("size") / 100f);
-				default -> clouds(ctx, w, h, t, col, al * br, num("size") / 100f);
+				default -> clouds3d(ctx, w, h, t, col, al * br, den, num("size") / 100f);
 			}
 		}
 	}
@@ -491,6 +492,32 @@ final class SkyMods {
 		if (d < -40.0) d += 80.0;
 		else if (d >= 40.0) d -= 80.0;
 		return d;
+	}
+
+	/** 3D bulutlar: dunyada yerlesik puflar, ruzgarla yavasca suruklenir; gozlemci hareketiyle paralaksli. */
+	private static void clouds3d(DrawContext c, int w, int h, float t, int col, float al, float den, float size) {
+		SkyCanvas cv = CV_CLOUD;
+		long now = System.currentTimeMillis();
+		if (cv.due(now, updMs)) {
+			cv.clear(w, h);
+			int n = (int) Math.min(320, 110 * den * areaK(w, h));
+			for (int i = 0; i < n; i++) {
+				double yaw = hash(i * 3) * 360.0 + t * (0.4 + hash(i * 5) * 0.6);
+				double elev = 6.0 + hash(i * 7 + 1) * 40.0;
+				double dist = 500.0 + hash(i * 11) * 900.0;
+				double rad = (30.0 + hash(i * 13) * 60.0) * size;
+				double[] d = SkyGeo3D.dirVec(yaw, elev);
+				double[] p = SkyProj.project(d[0] * dist - eX, d[1] * dist - eY, d[2] * dist - eZ);
+				if (p == null) continue;
+				int r = (int) Math.round(rad / dist * vPpd * 3.0 * Math.max(0.5, Math.min(1.5, vW / 854.0)));
+				if (r < 2) r = 2;
+				float tone = 0.55f + 0.45f * hash(i * 17);
+				int tint = Theme.lerp(0xFFFFFFFF, col, 0.25f * hash(i * 19));
+				cv.soft((int) p[0], (int) p[1], Math.min(r, 160), a(tint, al * tone * 0.7f));
+			}
+			cv.commit(now);
+		}
+		cv.draw(c, w, h);
 	}
 
 	private static void aurora(DrawContext c, int w, int h, float t, int col, float al, float den) {
