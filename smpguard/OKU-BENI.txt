@@ -1,0 +1,30 @@
+SMPGUARD - KURULUM (TÜRKÇE)
+
+1) Gereksinimler
+   - Paper 1.21.11 sunucu (Spigot ve Vanilla desteklenmez).
+   - Java 21.
+
+2) Kurulum
+   - target/SmpGuard.jar dosyasını (veya GitHub Release'ten indirdiğini) sunucunun plugins klasörüne koy.
+   - Sunucuyu başlat. plugins/SmpGuard/config.yml dosyası otomatik oluşur.
+
+3) Karantina merkezi
+   - Oyunda, karantinanın olacağı yerde durup /sas set yaz.
+   - Bu konum sas.yml dosyasına yazılır; sunucu yeniden başlasa da kalır.
+
+4) Ayarlar
+   - config.yml içindeki her ayarın açıklaması Türkçe yazılmıştır.
+   - Değiştirdikten sonra oyunda /sas reload yaz.
+   - Ban komutu şablonu (ban-command) ve süresi (ban-duration) sunucunun ban eklentisine göre ayarlanmalıdır.
+
+5) İLK HAFTA ÖNERİSİ (ÇOK ÖNEMLİ)
+   - plugins/SmpGuard/violations.log dosyasını günde birkaç kez incele.
+   - Yanlış alarm gördüğün kontrolün weight değerini düşür ya da enabled: false yap.
+   - Masum oyuncuların cezalandırılmaması için ilk hafta ban eşiklerini yüksek tut.
+
+6) Yetkiler
+   - smpguard.admin: yönetim komutları (varsayılan op).
+   - smpguard.alerts: uyarıları görme.
+   - smpguard.bypass: kontrollerden muafiyet. Güvenilen yetkililere ver.
+
+Bu eklenti hiçbir kontrolün %100 doğru olmadığı varsayımıyla tasarlandı.

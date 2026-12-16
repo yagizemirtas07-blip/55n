@@ -1,0 +1,22 @@
+name: SmpGuard
+version: 1.0.0
+main: dev.smpguard.SmpGuard
+api-version: '1.21'
+description: Sunucu tarafı hile tespit eklentisi (Paper).
+author: SmpGuard
+commands:
+  sas:
+    description: SmpGuard karantina ve kontrol komutları.
+    usage: /<command> <set|add|remove|acquit|list|info|evidence|ban|tp|alerts|reload>
+    permission: smpguard.admin
+    aliases: [smpguard]
+permissions:
+  smpguard.admin:
+    description: Tüm SmpGuard yönetim komutları.
+    default: op
+  smpguard.alerts:
+    description: Uyarıları görür.
+    default: op
+  smpguard.bypass:
+    description: SmpGuard kontrollerinden muaf tutulur.
+    default: false

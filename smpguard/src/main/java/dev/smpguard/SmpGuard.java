@@ -1,0 +1,1428 @@
+package dev.smpguard;
+
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
+import org.bukkit.event.player.PlayerAnimationType;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.player.PlayerVelocityEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.BoundingBox;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * SmpGuard: Paper 1.21 için sunucu tarafı hile tespit eklentisi.
+ * Tüm oyun durumu ana thread'de tutulur; dosya yazımı arka plan iş parçacığındadır.
+ */
+public final class SmpGuard extends JavaPlugin implements Listener, CommandExecutor, TabCompleter {
+
+	// ------------------------------------------------------------------ sabitler
+
+	/** Hız kovası: normal bir oyuncu tick başına en fazla ~0.36 blok yatay gider (sprint + zıplama). */
+	private static final double SPEED_PER_TICK = 0.42;
+	/** Kayma (knockback) beklenen yer değiştirme çarpanı: hızın kaç tick'lik toplamı kadar gidilebileceği. */
+	private static final double KB_EXPECT_FACTOR = 3.0;
+	/** Knockback kontrolü: 500 ms (10 tick) sonra yapılır. */
+	private static final int KB_CHECK_TICKS = 10;
+	/** Duvara dayalı durumda knockback kontrolü atlanır (yer değiştirme duvar tarafından kesilir). */
+	private static final double KB_WALL_PROBE = 0.6;
+	/** Teleport, knockback, hasar ve slime sonrası muafiyet süreleri (ms). */
+	private static final long TP_EXEMPT_MS = 1500;
+	private static final long KB_EXEMPT_MS = 1500;
+	private static final long DMG_EXEMPT_MS = 800;
+	private static final long SLIME_EXEMPT_MS = 1000;
+	/** Aynı oyuncu için aynı kontrolün dakika başına en fazla bir kez kanıt üretmesi (log şişmesin diye). */
+	private static final long XRAY_COOLDOWN_MS = 30_000;
+	/** Varsayılan config (Türkçe yorumlu). İlk açılışta config.yml olarak yazılır. */
+	private static final String DEFAULT_CONFIG = """
+			# SmpGuard yapılandırması
+			# Değiştirdikten sonra oyunda /sas reload yazın.
+			# Kurallar:
+			#  - Her ihlal bir "ağırlık" (weight) ekler.
+			#  - Puan (VL) her saniye decay-per-second kadar azalır; tek yanlış alarm kimseyi cezalandırmaz.
+			#  - Eşiklere ulaşınca sırayla: uyarı -> ışınlama (hareket) -> karantina (SAS) -> ban.
+
+			# Eşikler (VL)
+			thresholds:
+			  alert: 5          # Yetkililere uyarı gönderilir.
+			  setback: 10       # Hareket kontrollerinde son güvenli konuma döner.
+			  sas: 20           # Karantinaya (SAS) alınır.
+			  sas-ban: 35       # Karantinadayken bu eşikte ban.
+			  ban: 50           # Doğrudan ban.
+
+			decay-per-second: 1.0   # Saniyede azalan puan.
+			strict-mode: false      # true: tüm ağırlıklar çarpılır (daha sert).
+			strict-multiplier: 1.5  # Strict modda çarpan.
+			sas-multiplier: 1.5     # Karantinadaki oyuncunun ağırlık çarpanı.
+			sas-repeat-limit: 2     # Bu kadar karantinadan sonra bir sonraki eşikte direkt ban.
+			cooldown-seconds: 3     # Aynı oyuncu için uyarı arası bekleme (saniye).
+			log-violations: true    # false ise hiçbir dosya yazılmaz.
+
+			# Ban komutu. Yer tutucular: {player} {duration} {reason}
+			ban-command: "tempban {player} {duration} SmpGuard: {reason}"
+			ban-duration: "3d"
+
+			# Bu dünyalarda kontroller çalışmaz.
+			ignored-worlds: []
+
+			# Karantina (SAS)
+			sas:
+			  radius: 8               # Merkezin bu kadar dışına çıkan oyuncu merkeze döner.
+			  auto-release-minutes: 0 # 0 = otomatik çıkış yok. >0: bu süre ihlal olmazsa çıkar.
+			  allowed-commands:       # Karantinadayken kullanılabilen komutlar.
+			    - "sas"
+			    - "msg"
+			    - "r"
+			    - "help"
+
+			checks:
+			  speed:
+			    enabled: true
+			    weight: 1.0
+			    burst-ticks: 10     # Kova kaç tick'lik sıçramayı tolere eder.
+			    slack: 0.3          # Ek tolerans (blok).
+			  fly:
+			    enabled: true
+			    weight: 2.0
+			    max-rise: 0.6       # Tick başına en fazla yükselme (blok), Jump Boost ile artar.
+			    hover-ticks: 12     # Havada bu kadar tick yükselmeden/alçalmadan asılı kalırsa ihlal.
+			  nofall:
+			    enabled: true
+			    weight: 3.0
+			  jesus:
+			    enabled: true
+			    weight: 1.0
+			  elytra:
+			    enabled: true
+			    weight: 2.0
+			  timer:
+			    enabled: true
+			    weight: 1.0
+			    max-packets: 26    # Saniyede en fazla hareket paketi (TPS >= 19 iken).
+			  badpackets:
+			    enabled: true
+			    weight: 5.0
+			  reach:
+			    enabled: true
+			    weight: 2.0
+			    max-distance: 3.2  # Oyuncu sınırı (blok); ping toleransı ayrıca eklenir.
+			  killaura:
+			    enabled: true
+			    weight: 2.5
+			    max-angle: 70.0    # Bakış ile hedef arasındaki en büyük açı (derece).
+			  wallhit:
+			    enabled: true
+			    weight: 1.5
+			  autoclicker:
+			    enabled: true
+			    weight: 2.0
+			    max-cps: 20        # 1 saniyede en fazla kol sallama.
+			    min-sd: 15         # Ritim standart sapması (ms) bu değerin altındaysa robotik sayılır.
+			  antikb:
+			    enabled: true
+			    weight: 2.0
+			    min-ratio: 0.25    # Beklenenin bu oranından az hareket ederse ihlal.
+			  nuker:
+			    enabled: true
+			    weight: 1.5
+			    max-breaks: 25     # 1 saniyede en fazla kırma.
+			  fastplace:
+			    enabled: true
+			    weight: 1.5
+			    max-places: 20     # 1 saniyede en fazla yerleştirme.
+			  blockreach:
+			    enabled: true
+			    weight: 2.0
+			    max-distance: 5.0
+			  freecam:
+			    enabled: true
+			    weight: 1.0
+			    crosshair-tolerance: 2.5  # İmleç bloğu ile etkileşilen blok arası en büyük fark (blok).
+			  xray:
+			    enabled: true
+			    weight: 2.0
+			    window-minutes: 10
+			    min-blocks: 300    # Pencerede en az bu kadar kırılmış blok.
+			    min-rare: 15       # En az bu kadar nadir cevher.
+			    rare-ratio: 0.08   # Nadir/toplam oranı bunu aşarsa.
+
+			# Lag ve paket spam kontrolleri (doğrudan ban; yalnızca tekrarlanan tespitte).
+			lag:
+			  enabled: true
+			  scan-interval-ticks: 100   # 5 saniyede bir tarama.
+			  confirm-scans: 3           # Üst üste bu kadar tarama aynı sonucu verirse ban.
+			  chunk-entities: 350        # 3x3 chunk alanındaki entity eşiği.
+			  player-chunk-entities: 200 # Oyuncunun kendi chunk'ındaki entity eşiği.
+			  mspt: 50.0                 # Sunucu MSPT eşiği (ms).
+			  packet-spam-per-second: 40 # Saniyede etkileşim paketi eşiği.
+			  packet-spam-seconds: 3     # Bu kadar ardışık saniye aşılırsa ban.
+			  sign-spam-per-second: 5    # Saniyede tabela değişikliği eşiği.
+			  sign-spam-seconds: 3       # Bu kadar ardışık saniye aşılırsa ban.
+			""";
+
+	// ------------------------------------------------------------------ durum (yalnızca ana thread)
+
+	private final Map<UUID, PData> data = new HashMap<>();
+	private final Map<UUID, SasEntry> sas = new HashMap<>();
+	private final Map<UUID, Integer> sasHistory = new HashMap<>();
+	private final Set<UUID> alertsOff = new HashSet<>();
+	private Location sasCenter;
+	private int scanCounter;
+	private int lastScanTick;
+
+	private ExecutorService logExec;
+	private File logFile;
+	private File sasFile;
+	private final SimpleDateFormat stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+	private final SimpleDateFormat hms = new SimpleDateFormat("HH:mm:ss");
+
+	// ------------------------------------------------------------------ yaşam döngüsü
+
+	@Override
+	public void onEnable() {
+		ensureConfig();
+		reloadConfig();
+		logFile = new File(getDataFolder(), "violations.log");
+		sasFile = new File(getDataFolder(), "sas.yml");
+		logExec = Executors.newSingleThreadExecutor(r -> {
+			Thread t = new Thread(r, "SmpGuard-Log");
+			t.setDaemon(true);
+			return t;
+		});
+		loadSas();
+		getServer().getPluginManager().registerEvents(this, this);
+		if (getCommand("sas") != null) {
+			getCommand("sas").setExecutor(this);
+			getCommand("sas").setTabCompleter(this);
+		}
+		Bukkit.getScheduler().runTaskTimer(this, this::everyTick, 1L, 1L);
+		Bukkit.getScheduler().runTaskTimer(this, this::everySecond, 20L, 20L);
+		getLogger().info("SmpGuard etkin. Eşikler ve kontroller config.yml dosyasında.");
+	}
+
+	@Override
+	public void onDisable() {
+		saveSas();
+		if (logExec != null) {
+			logExec.shutdown();
+			try {
+				logExec.awaitTermination(3, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
+	}
+
+	private void ensureConfig() {
+		File cfg = new File(getDataFolder(), "config.yml");
+		if (cfg.exists()) return;
+		try {
+			if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+				getLogger().warning("Veri klasörü oluşturulamadı.");
+				return;
+			}
+			Files.writeString(cfg.toPath(), DEFAULT_CONFIG, StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			getLogger().warning("config.yml yazılamadı: " + e.getMessage());
+		}
+	}
+
+	/** /sas reload: config'i yeniden okur; eksik anahtarlar varsayılanla tamamlanır. */
+	private void reloadAll() {
+		reloadConfig();
+		FileConfiguration c = getConfig();
+		c.addDefaults(YamlConfiguration.loadConfiguration(new java.io.StringReader(DEFAULT_CONFIG)));
+		c.options().copyDefaults(true);
+		saveConfigSafe();
+	}
+
+	private void saveConfigSafe() {
+		try {
+			getConfig().save(new File(getDataFolder(), "config.yml"));
+		} catch (IOException e) {
+			getLogger().warning("config.yml kaydedilemedi: " + e.getMessage());
+		}
+	}
+
+	// ------------------------------------------------------------------ config yardımcıları
+
+	private double dbl(String k, double def) {
+		return getConfig().getDouble(k, def);
+	}
+
+	private int integer(String k, int def) {
+		return getConfig().getInt(k, def);
+	}
+
+	private boolean bool(String k, boolean def) {
+		return getConfig().getBoolean(k, def);
+	}
+
+	private String str(String k, String def) {
+		String s = getConfig().getString(k);
+		return s == null ? def : s;
+	}
+
+	private boolean checkOn(String name) {
+		return bool("checks." + name + ".enabled", true);
+	}
+
+	private double weight(String name, double def) {
+		return dbl("checks." + name + ".weight", def);
+	}
+
+	private boolean ignoredWorld(World w) {
+		if (w == null) return true;
+		List<String> list = getConfig().getStringList("ignored-worlds");
+		return list.contains(w.getName());
+	}
+
+	// ------------------------------------------------------------------ muafiyet
+
+	private boolean exempt(Player p) {
+		if (p == null || !p.isOnline()) return true;
+		if (p.hasPermission("smpguard.bypass")) return true;
+		GameMode gm = p.getGameMode();
+		if (gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR) return true;
+		return ignoredWorld(p.getWorld());
+	}
+
+	private PData pd(Player p) {
+		return data.computeIfAbsent(p.getUniqueId(), k -> new PData());
+	}
+
+	private boolean recentlyTp(PData d) {
+		return System.currentTimeMillis() < d.tpUntil;
+	}
+
+	private boolean recentlyKb(PData d) {
+		return System.currentTimeMillis() < d.kbUntil;
+	}
+
+	private boolean recentlyDmg(PData d) {
+		return System.currentTimeMillis() < d.dmgUntil;
+	}
+
+	private static double horiz(Vector v) {
+		return Math.sqrt(v.getX() * v.getX() + v.getZ() * v.getZ());
+	}
+
+	private static double horizDist(Location a, Location b) {
+		double dx = a.getX() - b.getX();
+		double dz = a.getZ() - b.getZ();
+		return Math.sqrt(dx * dx + dz * dz);
+	}
+
+	// ------------------------------------------------------------------ ihlal, puan, cezalar
+
+	/**
+	 * Bir ihlal ekler. setbackable: hareket kontrolü ise son güvenli konuma dönülebilir.
+	 */
+	private void violate(Player p, String check, double baseWeight, String detail, boolean setbackable) {
+		if (exempt(p)) return;
+		if (!checkOn(check)) return;
+		PData d = pd(p);
+		boolean inSas = sas.containsKey(p.getUniqueId());
+		double w = baseWeight;
+		if (bool("strict-mode", false)) w *= dbl("strict-multiplier", 1.5);
+		if (inSas) w *= dbl("sas-multiplier", 1.5);
+		d.vl += w;
+		d.lastViolationMs = System.currentTimeMillis();
+		String line = "[" + hms.format(new Date()) + "] " + check + ": " + detail + " VL=" + fmt(d.vl);
+		d.evidence.addLast(line);
+		while (d.evidence.size() > 25) d.evidence.removeFirst();
+		log("UYARI", p.getName(), check, detail, p.getLocation());
+
+		double alert = dbl("thresholds.alert", 5);
+		long now = System.currentTimeMillis();
+		if (d.vl >= alert && now - d.lastAlertMs >= dbl("cooldown-seconds", 3) * 1000L) {
+			d.lastAlertMs = now;
+			sendAlert("§e[SmpGuard] §f" + p.getName() + " §7" + check + " §8(" + detail + ", VL=" + fmt(d.vl) + ")");
+		}
+
+		if (setbackable && d.vl >= dbl("thresholds.setback", 10) && d.safe != null) {
+			Location s = d.safe;
+			if (s.getWorld() != null && s.getWorld().equals(p.getWorld())) {
+				p.teleport(s);
+				d.tpUntil = System.currentTimeMillis() + TP_EXEMPT_MS;
+			}
+		}
+
+		int history = sasHistory.getOrDefault(p.getUniqueId(), 0);
+		boolean repeat = history >= integer("sas-repeat-limit", 2);
+
+		if (d.vl >= dbl("thresholds.ban", 50)) {
+			punish(p, "Yüksek puan (" + check + ")");
+			return;
+		}
+		if (inSas && d.vl >= dbl("thresholds.sas-ban", 35)) {
+			punish(p, "Karantinada ban eşiği (" + check + ")");
+			return;
+		}
+		if (d.vl >= dbl("thresholds.sas", 20)) {
+			if (repeat) {
+				punish(p, "Tekrarlayan ihlal (" + check + ")");
+			} else if (!inSas) {
+				enterSas(p, check);
+			}
+		}
+	}
+
+	private static String fmt(double v) {
+		return String.format(java.util.Locale.ROOT, "%.1f", v);
+	}
+
+	private void sendAlert(String msg) {
+		for (Player staff : Bukkit.getOnlinePlayers()) {
+			if (staff.hasPermission("smpguard.alerts") && !alertsOff.contains(staff.getUniqueId())) {
+				staff.sendMessage(msg);
+			}
+		}
+		getLogger().info(msg.replaceAll("§.", ""));
+	}
+
+	private void enterSas(Player p, String reason) {
+		if (sas.containsKey(p.getUniqueId())) return;
+		if (sasCenter == null) {
+			sendAlert("§c[SmpGuard] Karantina merkezi ayarlanmamış. §f/sas set §cyazın.");
+			return;
+		}
+		sas.put(p.getUniqueId(), new SasEntry(p.getName(), p.getLocation(), System.currentTimeMillis()));
+		sasHistory.merge(p.getUniqueId(), 1, Integer::sum);
+		p.teleport(sasCenter);
+		p.sendMessage("§c[SmpGuard] Karantinaya alındınız. Yetkililer inceleyecek.");
+		sendAlert("§c[SmpGuard] §f" + p.getName() + " §ckarantinaya alındı §8(" + reason + ")");
+		log("SAS-GIRIS", p.getName(), reason, "karantina merkezine taşındı", p.getLocation());
+		saveSas();
+	}
+
+	private void exitSas(UUID id, boolean returnToOrigin) {
+		SasEntry e = sas.remove(id);
+		if (e == null) return;
+		Player p = Bukkit.getPlayer(id);
+		if (p != null && returnToOrigin && e.origin != null && e.origin.getWorld() != null) {
+			p.teleport(e.origin);
+			p.sendMessage("§a[SmpGuard] Karantinadan çıkarıldınız.");
+		}
+		log("SAS-CIKIS", e.name, "", returnToOrigin ? "eski konuma dönüldü" : "karantinadan çıkarıldı", e.origin);
+		saveSas();
+	}
+
+	/** Ban: önce kick mesajı, sonra şablon komutu. */
+	private void punish(Player p, String reason) {
+		if (!p.isOnline()) return;
+		String duration = str("ban-duration", "3d");
+		String cmd = str("ban-command", "tempban {player} {duration} SmpGuard: {reason}")
+				.replace("{player}", p.getName())
+				.replace("{duration}", duration)
+				.replace("{reason}", reason);
+		log("BAN", p.getName(), reason, cmd, p.getLocation());
+		sendAlert("§4[SmpGuard] §f" + p.getName() + " §4cezalandırıldı §8(" + reason + ")");
+		sas.remove(p.getUniqueId());
+		saveSas();
+		p.kick(Component.text("SmpGuard: Hile şüphesi nedeniyle uzaklaştırıldınız."));
+		Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
+	}
+
+	// ------------------------------------------------------------------ log (arka plan)
+
+	private void log(String tag, String player, String check, String text, Location loc) {
+		if (!bool("log-violations", true) || logExec == null) return;
+		String where = loc == null || loc.getWorld() == null ? "?"
+				: loc.getWorld().getName() + " " + (int) loc.getX() + " " + (int) loc.getY() + " " + (int) loc.getZ();
+		String line = stamp.format(new Date()) + " | " + player + " | " + tag + (check.isEmpty() ? "" : "/" + check)
+				+ " | " + text + " | " + where + System.lineSeparator();
+		logExec.submit(() -> {
+			try {
+				if (!getDataFolder().exists() && !getDataFolder().mkdirs()) return;
+				Files.writeString(logFile.toPath(), line, StandardCharsets.UTF_8,
+						StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+			} catch (IOException e) {
+				getLogger().warning("Log yazılamadı: " + e.getMessage());
+			}
+		});
+	}
+
+	// ------------------------------------------------------------------ SAS kalıcılığı
+
+	private void saveSas() {
+		FileConfiguration f = new YamlConfiguration();
+		if (sasCenter != null) {
+			f.set("merkez.dunya", sasCenter.getWorld() == null ? "world" : sasCenter.getWorld().getName());
+			f.set("merkez.x", sasCenter.getX());
+			f.set("merkez.y", sasCenter.getY());
+			f.set("merkez.z", sasCenter.getZ());
+		}
+		for (Map.Entry<UUID, SasEntry> en : sas.entrySet()) {
+			String base = "oyuncular." + en.getKey();
+			SasEntry e = en.getValue();
+			f.set(base + ".isim", e.name);
+			f.set(base + ".zaman", e.since);
+			if (e.origin != null && e.origin.getWorld() != null) {
+				f.set(base + ".konum.dunya", e.origin.getWorld().getName());
+				f.set(base + ".konum.x", e.origin.getX());
+				f.set(base + ".konum.y", e.origin.getY());
+				f.set(base + ".konum.z", e.origin.getZ());
+				f.set(base + ".konum.yaw", (double) e.origin.getYaw());
+				f.set(base + ".konum.pitch", (double) e.origin.getPitch());
+			}
+		}
+		for (Map.Entry<UUID, Integer> en : sasHistory.entrySet()) {
+			f.set("gecmis." + en.getKey(), en.getValue());
+		}
+		try {
+			if (!getDataFolder().exists() && !getDataFolder().mkdirs()) return;
+			f.save(sasFile);
+		} catch (IOException e) {
+			getLogger().warning("sas.yml kaydedilemedi: " + e.getMessage());
+		}
+	}
+
+	private void loadSas() {
+		if (!sasFile.exists()) return;
+		FileConfiguration f = YamlConfiguration.loadConfiguration(sasFile);
+		if (f.contains("merkez.x")) {
+			World w = Bukkit.getWorld(f.getString("merkez.dunya", "world"));
+			if (w != null) {
+				sasCenter = new Location(w, f.getDouble("merkez.x"), f.getDouble("merkez.y"), f.getDouble("merkez.z"));
+			}
+		}
+		if (f.isConfigurationSection("oyuncular")) {
+			for (String key : f.getConfigurationSection("oyuncular").getKeys(false)) {
+				try {
+					UUID id = UUID.fromString(key);
+					String base = "oyuncular." + key;
+					Location origin = null;
+					World ow = Bukkit.getWorld(f.getString(base + ".konum.dunya", "world"));
+					if (ow != null && f.contains(base + ".konum.x")) {
+						origin = new Location(ow, f.getDouble(base + ".konum.x"), f.getDouble(base + ".konum.y"),
+								f.getDouble(base + ".konum.z"), (float) f.getDouble(base + ".konum.yaw"),
+								(float) f.getDouble(base + ".konum.pitch"));
+					}
+					sas.put(id, new SasEntry(f.getString(base + ".isim", "?"), origin, f.getLong(base + ".zaman")));
+				} catch (IllegalArgumentException ignored) {
+					// bozuk anahtar: atla
+				}
+			}
+		}
+		if (f.isConfigurationSection("gecmis")) {
+			for (String key : f.getConfigurationSection("gecmis").getKeys(false)) {
+				try {
+					sasHistory.put(UUID.fromString(key), f.getInt("gecmis." + key));
+				} catch (IllegalArgumentException ignored) {
+					// atla
+				}
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ periyodik görevler
+
+	private void everyTick() {
+		int tick = Bukkit.getCurrentTick();
+		// Karantina: merkezin dışına çıkanı merkeze döndür.
+		if (sasCenter != null) {
+			double r = dbl("sas.radius", 8);
+			for (UUID id : new ArrayList<>(sas.keySet())) {
+				Player p = Bukkit.getPlayer(id);
+				if (p == null || !p.isOnline()) continue;
+				Location l = p.getLocation();
+				if (l.getWorld() == null || sasCenter.getWorld() == null || !l.getWorld().equals(sasCenter.getWorld())
+						|| l.distanceSquared(sasCenter) > r * r) {
+					p.teleport(sasCenter);
+				}
+			}
+		}
+		// Knockback kontrolü (500 ms sonra, hareket paketi beklemeden tick bazlı).
+		for (Map.Entry<UUID, PData> en : new ArrayList<>(data.entrySet())) {
+			PData d = en.getValue();
+			if (!d.kbActive) continue;
+			Player p = Bukkit.getPlayer(en.getKey());
+			if (p == null) {
+				d.kbActive = false;
+				continue;
+			}
+			if (tick - d.kbTick < KB_CHECK_TICKS) continue;
+			d.kbActive = false;
+			if (!checkOn("antikb") || exempt(p) || d.kbFrom == null || !p.getWorld().equals(d.kbFrom.getWorld())) continue;
+			if (p.isFlying() || p.isGliding() || p.isInsideVehicle()) continue;
+			if (nearWallInDirection(p, d.kbVel)) continue;
+			double actual = horizDist(p.getLocation(), d.kbFrom);
+			double expected = d.kbHoriz * KB_EXPECT_FACTOR;
+			if (expected < 0.4) continue;
+			if (actual < expected * dbl("checks.antikb.min-ratio", 0.25)) {
+				violate(p, "antikb", weight("antikb", 2.0),
+						"beklenen " + fmt(expected) + " blok, gerçek " + fmt(actual), false);
+			}
+		}
+		if (tick - lastScanTick >= integer("lag.scan-interval-ticks", 100)) {
+			lastScanTick = tick;
+			lagScan();
+		}
+	}
+
+	private void everySecond() {
+		// Puan azalması.
+		double dec = dbl("decay-per-second", 1.0);
+		long now = System.currentTimeMillis();
+		for (Map.Entry<UUID, PData> en : new ArrayList<>(data.entrySet())) {
+			PData d = en.getValue();
+			d.vl = Math.max(0, d.vl - dec);
+			// Son güvenli konum: yerde, sağlam zeminde ve düşük puanla güncellenir.
+			Player p = Bukkit.getPlayer(en.getKey());
+			if (p != null && p.isOnline() && p.isOnGround() && d.vl < 1 && !sas.containsKey(p.getUniqueId())) {
+				Location loc = p.getLocation();
+				if (solidBelow(loc)) d.safe = loc.clone();
+			}
+			// Paket spam sayaçları: saniye sonunda akışa al.
+			d.interactStreak = d.interactCount > integer("lag.packet-spam-per-second", 40)
+					? d.interactStreak + 1 : 0;
+			d.signStreak = d.signCount > integer("lag.sign-spam-per-second", 5) ? d.signStreak + 1 : 0;
+			d.interactCount = 0;
+			d.signCount = 0;
+			d.moveCount = 0;
+			if (p != null && p.isOnline() && !exempt(p)) {
+				if (lagEnabled() && d.interactStreak >= integer("lag.packet-spam-seconds", 3)) {
+					punish(p, "Paket spam (etkileşim)");
+					continue;
+				}
+				if (lagEnabled() && d.signStreak >= integer("lag.sign-spam-seconds", 3)) {
+					punish(p, "Tabela spam");
+					continue;
+				}
+			}
+		}
+		// Karantina otomatik çıkış.
+		int auto = integer("sas.auto-release-minutes", 0);
+		if (auto > 0) {
+			for (UUID id : new ArrayList<>(sas.keySet())) {
+				SasEntry e = sas.get(id);
+				PData d = data.get(id);
+				long since = d != null && d.lastViolationMs > e.since ? d.lastViolationMs : e.since;
+				if (now - since >= auto * 60_000L) {
+					exitSas(id, true);
+				}
+			}
+		}
+	}
+
+	private boolean lagEnabled() {
+		return bool("lag.enabled", true);
+	}
+
+	/** Lag ve chunk yükü: MSPT ve chunk entity sayısı birlikte eşikleri aşarsa, üst üste confirm-scans kez. */
+	private void lagScan() {
+		if (!lagEnabled()) return;
+		double mspt = serverMspt();
+		if (mspt < 0) return; // okunamayan metrik taramayı atlatır, hata vermez
+		double mText = dbl("lag.mspt", 50.0);
+		for (Player p : Bukkit.getOnlinePlayers()) {
+			if (exempt(p)) continue;
+			PData d = pd(p);
+			int area = 0;
+			int here = 0;
+			org.bukkit.Chunk c = p.getChunk();
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					org.bukkit.Chunk n = p.getWorld().getChunkAt(c.getX() + dx, c.getZ() + dz);
+					int cnt = n.getEntities().length;
+					area += cnt;
+					if (dx == 0 && dz == 0) here = cnt;
+				}
+			}
+			boolean hot = mspt >= mText && area >= integer("lag.chunk-entities", 350)
+					&& here >= integer("lag.player-chunk-entities", 200);
+			d.lagStreak = hot ? d.lagStreak + 1 : 0;
+			if (d.lagStreak >= integer("lag.confirm-scans", 3)) {
+				d.lagStreak = 0;
+				punish(p, "Chunk yükü (entity " + area + ", MSPT " + fmt(mspt) + ")");
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ sunucu metrikleri (reflection)
+
+	/** Sunucu ortalama tick süresi (ms). Okunamazsa -1. */
+	private double serverMspt() {
+		try {
+			Object s = Bukkit.getServer();
+			Method m = s.getClass().getMethod("getAverageTickTime");
+			Object r = m.invoke(s);
+			return r instanceof Number n ? n.doubleValue() : -1;
+		} catch (Throwable t) {
+			return -1;
+		}
+	}
+
+	/** Güncel TPS. Okunamazsa -1. */
+	private double currentTps() {
+		try {
+			Method m = Bukkit.class.getMethod("getTPS");
+			Object r = m.invoke(null);
+			if (r instanceof double[] arr && arr.length > 0) return arr[0];
+			return -1;
+		} catch (Throwable t) {
+			return -1;
+		}
+	}
+
+	// ------------------------------------------------------------------ yardımcı geometri
+
+	private boolean solidBelow(Location loc) {
+		World w = loc.getWorld();
+		if (w == null) return false;
+		Block b = w.getBlockAt(loc.getBlockX(), (int) Math.floor(loc.getY() - 0.1), loc.getBlockZ());
+		return b.getType().isSolid();
+	}
+
+	/** Oyuncunun ayaklarının altında katı blok var mı? 4 köşe x 2 yükseklik. */
+	private boolean hasGroundSupport(Location loc) {
+		World w = loc.getWorld();
+		if (w == null) return true;
+		double[] offs = {-0.28, 0.28};
+		for (double ox : offs) {
+			for (double oz : offs) {
+				for (double dy : new double[] {0.05, 1.05}) {
+					Block b = w.getBlockAt((int) Math.floor(loc.getX() + ox), (int) Math.floor(loc.getY() - dy),
+							(int) Math.floor(loc.getZ() + oz));
+					if (b.getType().isSolid()) return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private boolean nearWallInDirection(Player p, Vector vel) {
+		if (vel == null) return false;
+		Location l = p.getLocation();
+		Vector dir = new Vector(vel.getX(), 0, vel.getZ());
+		if (dir.lengthSquared() < 1e-6) return false;
+		dir.normalize();
+		Location probe = l.clone().add(dir.clone().multiply(KB_WALL_PROBE));
+		return isSolidAt(probe) || isSolidAt(probe.clone().add(0, 1, 0));
+	}
+
+	private boolean isSolidAt(Location l) {
+		if (l.getWorld() == null) return false;
+		return l.getWorld().getBlockAt(l.getBlockX(), l.getBlockY(), l.getBlockZ()).getType().isSolid();
+	}
+
+	private boolean onSlimeOrHoney(Location loc) {
+		World w = loc.getWorld();
+		if (w == null) return false;
+		Material m = w.getBlockAt(loc.getBlockX(), (int) Math.floor(loc.getY() - 0.1), loc.getBlockZ()).getType();
+		return m == Material.SLIME_BLOCK || m == Material.HONEY_BLOCK;
+	}
+
+	private boolean inClimbableOrLiquid(Location loc) {
+		World w = loc.getWorld();
+		if (w == null) return false;
+		Material m = w.getBlockAt(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()).getType();
+		String n = m.name();
+		return m == Material.WATER || m == Material.LAVA || n.contains("LADDER") || n.contains("VINE")
+				|| n.contains("SCAFFOLDING") || n.contains("BUBBLE") || n.contains("WEB");
+	}
+
+	// ------------------------------------------------------------------ hareket kontrolleri
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onMove(PlayerMoveEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		Location from = e.getFrom();
+		Location to = e.getTo();
+		if (to == null) return;
+		PData d = pd(p);
+		int tick = Bukkit.getCurrentTick();
+
+		// BadPackets: NaN ve pitch aralığı.
+		if (checkOn("badpackets")) {
+			if (Double.isNaN(to.getX()) || Double.isNaN(to.getY()) || Double.isNaN(to.getZ())
+					|| Float.isNaN(to.getYaw()) || Float.isNaN(to.getPitch())
+					|| to.getPitch() < -90.5f || to.getPitch() > 90.5f) {
+				violate(p, "badpackets", weight("badpackets", 5.0), "geçersiz koordinat/bakış", false);
+				return;
+			}
+		}
+
+		// Timer: saniyedeki hareket paketi (TPS yeterliyken).
+		d.moveCount++;
+		if (checkOn("timer") && d.moveCount > integer("checks.timer.max-packets", 26)) {
+			double tps = currentTps();
+			if (tps >= 19.0) {
+				violate(p, "timer", weight("timer", 1.0), d.moveCount + " hareket/sn", false);
+				d.moveCount = 0;
+			}
+		}
+
+		boolean exemptMove = p.isFlying() || p.getAllowFlight() || p.isInsideVehicle()
+				|| recentlyTp(d) || recentlyKb(d) || recentlyDmg(d) || p.isGliding()
+				|| System.currentTimeMillis() < d.slimeUntil;
+		if (onSlimeOrHoney(to)) d.slimeUntil = System.currentTimeMillis() + SLIME_EXEMPT_MS;
+
+		// Hız: sızıntılı kova.
+		double dist = horizDist(from, to);
+		long tickDelta = Math.max(1, tick - d.lastMoveTick);
+		d.lastMoveTick = tick;
+		double leak = SPEED_PER_TICK * tickDelta;
+		double amp = 0;
+		PotionEffect spd = p.getPotionEffect(PotionEffectType.SPEED);
+		if (spd != null) amp = spd.getAmplifier() + 1;
+		double perTick = SPEED_PER_TICK * (1 + 0.2 * amp);
+		d.speedBucket = Math.max(0, d.speedBucket - perTick * tickDelta) + dist;
+		double limit = perTick * integer("checks.speed.burst-ticks", 10) + dbl("checks.speed.slack", 0.3);
+		if (!exemptMove && checkOn("speed") && d.speedBucket > limit && dist > 0) {
+			violate(p, "speed", weight("speed", 1.0),
+					"kova " + fmt(d.speedBucket) + " > " + fmt(limit), true);
+			d.speedBucket = 0;
+		}
+		if (leak < 0) d.speedBucket = 0;
+
+		// Fly: yükselme ve asılı kalma.
+		double dy = to.getY() - from.getY();
+		PotionEffect jb = p.getPotionEffect(PotionEffectType.JUMP_BOOST);
+		double jumpBonus = jb == null ? 0 : (jb.getAmplifier() + 1) * 0.5;
+		boolean airborne = !p.isOnGround() && !inClimbableOrLiquid(to);
+		if (airborne && !exemptMove) {
+			if (checkOn("fly") && dy > dbl("checks.fly.max-rise", 0.6) + jumpBonus) {
+				violate(p, "fly", weight("fly", 2.0), "yükselme " + fmt(dy), true);
+			}
+			if (Math.abs(dy) < 0.01 && d.lastHoverTick != tick) {
+				d.hoverCount++;
+				d.lastHoverTick = tick;
+				if (checkOn("fly") && d.hoverCount > integer("checks.fly.hover-ticks", 12)) {
+					violate(p, "fly", weight("fly", 2.0), "havada asılı kalma " + d.hoverCount + " tick", true);
+					d.hoverCount = 0;
+				}
+			} else if (Math.abs(dy) >= 0.01) {
+				d.hoverCount = 0;
+			}
+		} else {
+			d.hoverCount = 0;
+		}
+
+		// NoFall: istemci yerde diyor ama altında katı blok yok.
+		if (checkOn("nofall") && p.isOnGround() && !exemptMove && !hasGroundSupport(to)
+				&& !onSlimeOrHoney(to) && !inClimbableOrLiquid(to) && p.getFallDistance() == 0) {
+			violate(p, "nofall", weight("nofall", 3.0), "yerde iddiası, zemin yok", true);
+		}
+
+		// Jesus: suyun üstünde desteksiz yatay hareket.
+		Block feet = to.getWorld() == null ? null : to.getWorld().getBlockAt(to.getBlockX(), to.getBlockY(), to.getBlockZ());
+		Block below = to.getWorld() == null ? null : to.getWorld().getBlockAt(to.getBlockX(), to.getBlockY() - 1, to.getBlockZ());
+		if (checkOn("jesus") && feet != null && below != null && !exemptMove && !p.isSwimming()
+				&& feet.getType() == Material.WATER && !below.getType().isSolid()
+				&& below.getType() != Material.WATER && dist > 0.1) {
+			violate(p, "jesus", weight("jesus", 1.0), "su yüzeyinde yürüme", true);
+		}
+
+		// Elytra: planör açıkken göğüslük elytra değilse.
+		if (checkOn("elytra") && p.isGliding()) {
+			ItemStack chest = p.getInventory().getChestplate();
+			if (chest == null || chest.getType() != Material.ELYTRA) {
+				violate(p, "elytra", weight("elytra", 2.0), "planör açık, göğüslük elytra değil", false);
+			}
+		}
+
+		// Güvenli konum: yere basarken ve puan düşükken (yukarıda her saniye de güncellenir).
+		if (p.isOnGround() && d.vl < 1 && solidBelow(to) && !sas.containsKey(p.getUniqueId())) {
+			if (tick - d.lastSafeTick >= 10) {
+				d.safe = to.clone();
+				d.lastSafeTick = tick;
+			}
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onTeleport(PlayerTeleportEvent e) {
+		pd(e.getPlayer()).tpUntil = System.currentTimeMillis() + TP_EXEMPT_MS;
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onVelocity(PlayerVelocityEvent e) {
+		Player p = e.getPlayer();
+		PData d = pd(p);
+		Vector v = e.getVelocity();
+		d.kbUntil = System.currentTimeMillis() + KB_EXEMPT_MS;
+		double h = horiz(v);
+		if (h >= 0.25) {
+			d.kbActive = true;
+			d.kbTick = Bukkit.getCurrentTick();
+			d.kbFrom = p.getLocation().clone();
+			d.kbHoriz = h;
+			d.kbVel = new Vector(v.getX(), 0, v.getZ());
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onDamage(EntityDamageEvent e) {
+		if (e.getEntity() instanceof Player p) {
+			pd(p).dmgUntil = System.currentTimeMillis() + DMG_EXEMPT_MS;
+		}
+	}
+
+	// ------------------------------------------------------------------ dövüş kontrolleri
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onDamageByEntity(EntityDamageByEntityEvent e) {
+		if (!(e.getDamager() instanceof Player attacker)) return;
+		if (exempt(attacker)) return;
+		Entity target = e.getEntity();
+		if (!(target instanceof LivingEntity)) return;
+		PData d = pd(attacker);
+
+		// Karantinadaki oyuncu saldıramaz.
+		if (sas.containsKey(attacker.getUniqueId())) {
+			e.setCancelled(true);
+			return;
+		}
+
+		Location eye = attacker.getEyeLocation();
+		BoundingBox box = target.getBoundingBox();
+		Vector min = box.getMin();
+		Vector max = box.getMax();
+		double nx = Math.max(min.getX(), Math.min(eye.getX(), max.getX()));
+		double ny = Math.max(min.getY(), Math.min(eye.getY(), max.getY()));
+		double nz = Math.max(min.getZ(), Math.min(eye.getZ(), max.getZ()));
+		Vector nearest = new Vector(nx, ny, nz);
+		double dist = eye.toVector().distance(nearest);
+
+		// Reach: sınır + ping toleransı (en fazla 1 blok).
+		if (checkOn("reach")) {
+			double tol = Math.min(1.0, attacker.getPing() / 100.0);
+			double limit = dbl("checks.reach.max-distance", 3.2) + tol;
+			if (dist > limit) {
+				violate(attacker, "reach", weight("reach", 2.0),
+						"mesafe " + fmt(dist) + " > " + fmt(limit), false);
+			}
+		}
+
+		// Killaura (açı): bakış yönü ile hedef merkezi arasındaki açı.
+		if (checkOn("killaura")) {
+			Vector center = box.getCenter();
+			Vector toT = center.clone().subtract(eye.toVector());
+			Vector look = eye.getDirection();
+			if (toT.lengthSquared() > 1e-6) {
+				double cos = toT.normalize().dot(look.normalize());
+				double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cos))));
+				if (ang > dbl("checks.killaura.max-angle", 70.0)) {
+					violate(attacker, "killaura", weight("killaura", 2.5),
+							"açı " + fmt(ang) + "°", false);
+				}
+			}
+		}
+
+		// WallHit: göz ile hedef arasında geçirgen olmayan blok.
+		if (checkOn("wallhit") && dist > 0.01) {
+			World w = eye.getWorld();
+			if (w != null && w.getBlockAt(eye).isPassable()) {
+				Vector dir = nearest.clone().subtract(eye.toVector());
+				double len = dir.length();
+				if (len > 0.01) {
+					RayTraceResult r = w.rayTraceBlocks(eye, dir.normalize(), len,
+							org.bukkit.FluidCollisionMode.NEVER, true);
+					if (r != null && r.getHitBlock() != null && !r.getHitBlock().isPassable()) {
+						violate(attacker, "wallhit", weight("wallhit", 1.5), "duvar arkasından vuruş", false);
+					}
+				}
+			}
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onAnimation(PlayerAnimationEvent e) {
+		if (e.getAnimationType() != PlayerAnimationType.ARM_SWING) return;
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		PData d = pd(p);
+		long now = System.currentTimeMillis();
+		d.clicks.addLast(now);
+		while (!d.clicks.isEmpty() && now - d.clicks.peekFirst() > 1000) d.clicks.removeFirst();
+		if (checkOn("autoclicker") && d.clicks.size() > integer("checks.autoclicker.max-cps", 20)) {
+			violate(p, "autoclicker", weight("autoclicker", 2.0), d.clicks.size() + " CPS", false);
+		}
+		// Ritim: son 25 tıklamanın aralık standart sapması.
+		if (d.clicks.size() >= 25) {
+			Long[] arr = d.clicks.toArray(new Long[0]);
+			int n = arr.length;
+			double[] gaps = new double[n - 1];
+			double mean = 0;
+			for (int i = 1; i < n; i++) {
+				gaps[i - 1] = arr[i] - arr[i - 1];
+				mean += gaps[i - 1];
+			}
+			mean /= gaps.length;
+			double var = 0;
+			for (double g : gaps) var += (g - mean) * (g - mean);
+			double sd = Math.sqrt(var / gaps.length);
+			if (checkOn("autoclicker") && mean < 250 && sd < dbl("checks.autoclicker.min-sd", 15)) {
+				violate(p, "autoclicker", weight("autoclicker", 2.0),
+						"robotik ritim (sd " + fmt(sd) + " ms)", false);
+				d.clicks.clear();
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ blok kontrolleri
+
+	private static final Set<Material> RARE = Set.of(Material.DIAMOND_ORE, Material.DEEPSLATE_DIAMOND_ORE,
+			Material.EMERALD_ORE, Material.DEEPSLATE_EMERALD_ORE, Material.ANCIENT_DEBRIS);
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onBreak(BlockBreakEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		if (sas.containsKey(p.getUniqueId())) {
+			e.setCancelled(true);
+			return;
+		}
+		PData d = pd(p);
+		long now = System.currentTimeMillis();
+		Block b = e.getBlock();
+
+		// Nuker: 1 saniyede kırma.
+		d.breaks.addLast(now);
+		while (!d.breaks.isEmpty() && now - d.breaks.peekFirst() > 1000) d.breaks.removeFirst();
+		if (checkOn("nuker") && d.breaks.size() > integer("checks.nuker.max-breaks", 25)) {
+			violate(p, "nuker", weight("nuker", 1.5), d.breaks.size() + " kırma/sn", false);
+		}
+
+		// XRay istatistiği.
+		boolean rare = RARE.contains(b.getType());
+		long windowMs = (long) (dbl("checks.xray.window-minutes", 10) * 60_000L);
+		d.blockTimes.addLast(now);
+		if (rare) d.rareTimes.addLast(now);
+		while (!d.blockTimes.isEmpty() && now - d.blockTimes.peekFirst() > windowMs) d.blockTimes.removeFirst();
+		while (!d.rareTimes.isEmpty() && now - d.rareTimes.peekFirst() > windowMs) d.rareTimes.removeFirst();
+		if (checkOn("xray")) {
+			int total = d.blockTimes.size();
+			int r = d.rareTimes.size();
+			if (total >= integer("checks.xray.min-blocks", 300) && r >= integer("checks.xray.min-rare", 15)
+					&& (double) r / total > dbl("checks.xray.rare-ratio", 0.08)
+					&& now - d.lastXrayMs > XRAY_COOLDOWN_MS) {
+				d.lastXrayMs = now;
+				violate(p, "xray", weight("xray", 2.0),
+						"nadir oran " + fmt(100.0 * r / total) + "% (" + r + "/" + total + ")", false);
+			}
+		}
+
+		checkBlockReach(p, b.getLocation().add(0.5, 0.5, 0.5));
+		checkFreecam(p, b);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onPlace(BlockPlaceEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		if (sas.containsKey(p.getUniqueId())) {
+			e.setCancelled(true);
+			return;
+		}
+		PData d = pd(p);
+		long now = System.currentTimeMillis();
+		d.places.addLast(now);
+		while (!d.places.isEmpty() && now - d.places.peekFirst() > 1000) d.places.removeFirst();
+		if (checkOn("fastplace") && d.places.size() > integer("checks.fastplace.max-places", 20)) {
+			violate(p, "fastplace", weight("fastplace", 1.5), d.places.size() + " yerleştirme/sn", false);
+		}
+		Block against = e.getBlockAgainst();
+		checkBlockReach(p, e.getBlock().getLocation().add(0.5, 0.5, 0.5));
+		checkFreecam(p, against);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onInteract(PlayerInteractEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		PData d = pd(p);
+		d.interactCount++;
+		if (sas.containsKey(p.getUniqueId())) {
+			e.setCancelled(true);
+			return;
+		}
+		if (e.getClickedBlock() != null) {
+			checkBlockReach(p, e.getClickedBlock().getLocation().add(0.5, 0.5, 0.5));
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onInteractEntity(PlayerInteractEntityEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		pd(p).interactCount++;
+		if (sas.containsKey(p.getUniqueId())) e.setCancelled(true);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onDrop(PlayerDropItemEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		pd(p).interactCount++;
+		if (sas.containsKey(p.getUniqueId())) e.setCancelled(true);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onInventory(InventoryClickEvent e) {
+		HumanEntity h = e.getWhoClicked();
+		if (!(h instanceof Player p) || exempt(p)) return;
+		pd(p).interactCount++;
+		if (sas.containsKey(p.getUniqueId())) e.setCancelled(true);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onSign(SignChangeEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		pd(p).signCount++;
+		if (sas.containsKey(p.getUniqueId())) e.setCancelled(true);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onCommand(PlayerCommandPreprocessEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		pd(p).interactCount++;
+		if (!sas.containsKey(p.getUniqueId())) return;
+		String msg = e.getMessage().startsWith("/") ? e.getMessage().substring(1) : e.getMessage();
+		String first = msg.split(" ")[0].toLowerCase(java.util.Locale.ROOT);
+		if (!getConfig().getStringList("sas.allowed-commands").contains(first)) {
+			e.setCancelled(true);
+			p.sendMessage("§c[SmpGuard] Karantinadayken bu komutu kullanamazsınız.");
+		}
+	}
+
+	/** Blok erişimi: göz konumu ile blok merkezi arası mesafe + ping toleransı. */
+	private void checkBlockReach(Player p, Location blockCenter) {
+		if (!checkOn("blockreach")) return;
+		if (blockCenter.getWorld() == null || !blockCenter.getWorld().equals(p.getWorld())) return;
+		double dist = p.getEyeLocation().toVector().distance(blockCenter.toVector());
+		double tol = Math.min(1.0, p.getPing() / 100.0);
+		double limit = dbl("checks.blockreach.max-distance", 5.0) + tol;
+		if (dist > limit) {
+			violate(p, "blockreach", weight("blockreach", 2.0), "mesafe " + fmt(dist) + " > " + fmt(limit), false);
+		}
+	}
+
+	/** Freecam: imleç bloğu ile etkileşilen blok arasında büyük fark. Sadece tutarsızlık ölçülebilir. */
+	private void checkFreecam(Player p, Block used) {
+		if (!checkOn("freecam") || used == null) return;
+		Block target = p.getTargetBlockExact(6);
+		if (target == null) return;
+		double diff = target.getLocation().toVector().distance(used.getLocation().toVector());
+		if (diff > dbl("checks.freecam.crosshair-tolerance", 2.5)) {
+			violate(p, "freecam", weight("freecam", 1.0), "imleç ile etkileşim farkı " + fmt(diff), false);
+		}
+	}
+
+	// ------------------------------------------------------------------ bağlantı olayları
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onJoin(PlayerJoinEvent e) {
+		Player p = e.getPlayer();
+		if (sas.containsKey(p.getUniqueId()) && sasCenter != null) {
+			p.teleport(sasCenter);
+			p.sendMessage("§c[SmpGuard] Karantinadasınız. Yetkililer incelemesi bitene kadar bekleyin.");
+		}
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onQuit(PlayerQuitEvent e) {
+		// Puan ve kanıt bellekte kalır; sadece ana oyuncu verisi temizlenir.
+		UUID id = e.getPlayer().getUniqueId();
+		PData d = data.get(id);
+		if (d != null) {
+			d.kbActive = false;
+		}
+		saveSas();
+	}
+
+	// ------------------------------------------------------------------ komutlar
+
+	@Override
+	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+		if (!sender.hasPermission("smpguard.admin") && !(args.length > 0 && args[0].equalsIgnoreCase("alerts")
+				&& sender.hasPermission("smpguard.alerts"))) {
+			sender.sendMessage("§cBu komutu kullanmak için yetkiniz yok.");
+			return true;
+		}
+		if (args.length == 0) {
+			sender.sendMessage("§6SmpGuard §7komutları: §fset, add, remove, acquit, list, info, evidence, ban, tp, alerts, reload");
+			return true;
+		}
+		String sub = args[0].toLowerCase(java.util.Locale.ROOT);
+		switch (sub) {
+			case "set" -> {
+				if (!(sender instanceof Player p)) {
+					sender.sendMessage("§cBu komutu oyuncu olarak kullanın.");
+					return true;
+				}
+				sasCenter = p.getLocation().clone();
+				saveSas();
+				sender.sendMessage("§aKarantina merkezi bu konuma ayarlandı.");
+			}
+			case "add" -> {
+				Player t = target(sender, args);
+				if (t == null) return true;
+				if (sasCenter == null) {
+					sender.sendMessage("§cÖnce §f/sas set §cile merkezi ayarlayın.");
+					return true;
+				}
+				if (sas.containsKey(t.getUniqueId())) {
+					sender.sendMessage("§e" + t.getName() + " zaten karantinada.");
+					return true;
+				}
+				enterSas(t, "yetkili: " + sender.getName());
+				sender.sendMessage("§a" + t.getName() + " karantinaya alındı.");
+			}
+			case "remove" -> {
+				UUID id = findSas(args);
+				if (id == null) {
+					sender.sendMessage("§cKarantinada böyle bir oyuncu yok.");
+					return true;
+				}
+				exitSas(id, true);
+				sender.sendMessage("§aKarantinadan çıkarıldı.");
+			}
+			case "acquit" -> {
+				UUID id = findSas(args);
+				if (id == null) {
+					sender.sendMessage("§cKarantinada böyle bir oyuncu yok.");
+					return true;
+				}
+				PData d = data.get(id);
+				if (d != null) {
+					d.vl = 0;
+					d.evidence.clear();
+				}
+				sasHistory.computeIfPresent(id, (k, v) -> Math.max(0, v - 1));
+				exitSas(id, true);
+				log("TEMIZ", Bukkit.getOfflinePlayer(id).getName() == null ? "?" : Bukkit.getOfflinePlayer(id).getName(),
+						"", "yetkili " + sender.getName() + " tarafından temiz çıkarıldı", null);
+				sender.sendMessage("§aOyuncu temiz çıkarıldı; puan ve geçmiş sayacı azaltıldı.");
+			}
+			case "list" -> {
+				if (sas.isEmpty()) {
+					sender.sendMessage("§7Karantinada kimse yok.");
+					return true;
+				}
+				StringBuilder sb = new StringBuilder("§6Karantinadakiler: §f");
+				for (SasEntry e : sas.values()) sb.append(e.name).append(' ');
+				sender.sendMessage(sb.toString().trim());
+			}
+			case "info" -> {
+				Player t = target(sender, args);
+				if (t == null) return true;
+				PData d = data.get(t.getUniqueId());
+				sender.sendMessage("§6" + t.getName() + " §7VL=" + (d == null ? "0" : fmt(d.vl))
+						+ " SAS=" + (sas.containsKey(t.getUniqueId()) ? "evet" : "hayır")
+						+ " geçmiş=" + sasHistory.getOrDefault(t.getUniqueId(), 0));
+			}
+			case "evidence" -> {
+				UUID id = args.length > 1 ? findPlayerId(args[1]) : null;
+				if (id == null) {
+					sender.sendMessage("§cOyuncu bulunamadı.");
+					return true;
+				}
+				PData d = data.get(id);
+				if (d == null || d.evidence.isEmpty()) {
+					sender.sendMessage("§7Kanıt yok.");
+					return true;
+				}
+				for (String line : d.evidence) sender.sendMessage("§7" + line);
+			}
+			case "ban" -> {
+				Player t = target(sender, args);
+				if (t == null) return true;
+				punish(t, "yetkili: " + sender.getName());
+				sender.sendMessage("§cBan uygulandı.");
+			}
+			case "tp" -> {
+				if (!(sender instanceof Player self)) {
+					sender.sendMessage("§cBu komutu oyuncu olarak kullanın.");
+					return true;
+				}
+				Player t = target(sender, args);
+				if (t == null) return true;
+				self.teleport(t.getLocation());
+			}
+			case "alerts" -> {
+				if (!(sender instanceof Player self)) {
+					sender.sendMessage("§cBu komutu oyuncu olarak kullanın.");
+					return true;
+				}
+				if (alertsOff.remove(self.getUniqueId())) {
+					sender.sendMessage("§aUyarılar açıldı.");
+				} else {
+					alertsOff.add(self.getUniqueId());
+					sender.sendMessage("§7Uyarılar kapatıldı.");
+				}
+			}
+			case "reload" -> {
+				reloadAll();
+				sender.sendMessage("§aSmpGuard yapılandırması yeniden yüklendi.");
+			}
+			default -> sender.sendMessage("§cBilinmeyen alt komut: §f" + sub);
+		}
+		return true;
+	}
+
+	private Player target(CommandSender sender, String[] args) {
+		if (args.length < 2) {
+			sender.sendMessage("§cKullanım: §f/sas " + args[0] + " <oyuncu>");
+			return null;
+		}
+		Player t = Bukkit.getPlayerExact(args[1]);
+		if (t == null) sender.sendMessage("§cOyuncu çevrimiçi değil.");
+		return t;
+	}
+
+	private UUID findPlayerId(String name) {
+		Player online = Bukkit.getPlayerExact(name);
+		if (online != null) return online.getUniqueId();
+		for (Map.Entry<UUID, SasEntry> en : sas.entrySet()) {
+			if (en.getValue().name.equalsIgnoreCase(name)) return en.getKey();
+		}
+		return null;
+	}
+
+	private UUID findSas(String[] args) {
+		if (args.length < 2) return null;
+		for (Map.Entry<UUID, SasEntry> en : sas.entrySet()) {
+			if (en.getValue().name.equalsIgnoreCase(args[1])) return en.getKey();
+		}
+		return null;
+	}
+
+	@Override
+	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+		List<String> out = new ArrayList<>();
+		if (args.length == 1) {
+			for (String s : List.of("set", "add", "remove", "acquit", "list", "info", "evidence", "ban", "tp", "alerts", "reload")) {
+				if (s.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))) out.add(s);
+			}
+			return out;
+		}
+		if (args.length == 2) {
+			String sub = args[0].toLowerCase(java.util.Locale.ROOT);
+			if (sub.equals("remove") || sub.equals("acquit") || sub.equals("evidence")) {
+				for (SasEntry e : sas.values()) {
+					if (e.name.toLowerCase(java.util.Locale.ROOT).startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) out.add(e.name);
+				}
+			} else if (sub.equals("add") || sub.equals("info") || sub.equals("ban") || sub.equals("tp")) {
+				for (Player p : Bukkit.getOnlinePlayers()) {
+					if (p.getName().toLowerCase(java.util.Locale.ROOT).startsWith(args[1].toLowerCase(java.util.Locale.ROOT))) out.add(p.getName());
+				}
+			}
+		}
+		return out;
+	}
+
+	// ------------------------------------------------------------------ veri sınıfları
+
+	private static final class PData {
+		double vl;
+		long lastAlertMs;
+		long lastViolationMs;
+		long lastXrayMs;
+		final Deque<String> evidence = new ArrayDeque<>();
+		Location safe;
+		long lastSafeTick;
+		long tpUntil;
+		long kbUntil;
+		long dmgUntil;
+		long slimeUntil;
+		// hız ve hareket
+		double speedBucket;
+		long lastMoveTick;
+		int moveCount;
+		int hoverCount;
+		int lastHoverTick = -1;
+		// knockback
+		boolean kbActive;
+		int kbTick;
+		Location kbFrom;
+		double kbHoriz;
+		Vector kbVel;
+		// tıklama ve blok
+		final Deque<Long> clicks = new ArrayDeque<>();
+		final Deque<Long> breaks = new ArrayDeque<>();
+		final Deque<Long> places = new ArrayDeque<>();
+		final Deque<Long> blockTimes = new ArrayDeque<>();
+		final Deque<Long> rareTimes = new ArrayDeque<>();
+		// paket spam
+		int interactCount;
+		int interactStreak;
+		int signCount;
+		int signStreak;
+		int lagStreak;
+	}
+
+	private static final class SasEntry {
+		final String name;
+		final Location origin;
+		final long since;
+
+		SasEntry(String name, Location origin, long since) {
+			this.name = name;
+			this.origin = origin;
+			this.since = since;
+		}
+	}
+}

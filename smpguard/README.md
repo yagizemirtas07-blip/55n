@@ -1,0 +1,50 @@
+# SmpGuard
+
+Paper 1.21.11 için sunucu tarafı hile tespit eklentisi. Türkçe mesajlar, puanlama sistemi ve karantina (SAS) özelliği vardır.
+
+## Önemli sınırlar (lütfen oku)
+
+- Bu eklenti **sunucu tarafında** çalışır. İstemci tarafında yalnızca görsel çalışan hileleri (texture paketi X-ray, ESP, minimap, istemci kamerası) doğrudan göremez. Bunlar yalnızca dolaylı belirtilerle (örneğin imleç ile etkileşim farkı, nadir cevher oranı) tespit edilebilir.
+- Freecam'in gerçek kamerasını gizlemek paket seviyesi (ProtocolLib) gerektirir. Bu eklenti onu yapmaz.
+- Hiçbir kontrol %100 doğru değildir. **Yanlış pozitif** (masum oyuncuyu hileci sanma) ve **yanlış negatif** (hileyi kaçırma) olabilir. Lag, ping, yetki ve bazı oyun mekanikleri (ör. elytra, riptide, bal, slime) yanlış alarm üretebilir.
+- Bu kod gerçek bir sunucuda test edilmiş kabul edilmemelidir. **İlk hafta `plugins/SmpGuard/violations.log` dosyasını izleyin** ve ayarları oyuncu deneyiminize göre kalibre edin.
+- Otomatik ban seçilirse yanlış pozitifler oyuncuları gerçekten uzaklaştırabilir. Eşikleri yüksek tutmanız ve ilk günlerde sadece log izlemeniz önerilir.
+
+## Kontroller
+
+- **Hareket:** hız (sızıntılı kova), uçuş (yükselme ve asılı kalma), NoFall, Jesus (su yüzeyi), elytra, zamanlayıcı (timer), kötü paket (NaN/pitch).
+- **Dövüş:** erişim (reach), killaura açısı, duvar arkası vuruş (wallhit), otomatik tıklayıcı (CPS ve ritim), knockback yok sayma (antikb).
+- **Blok:** nuker, hızlı yerleştirme (fastplace), blok erişimi, freecam tutarsızlığı, xray oranı.
+- **Lag/spam:** chunk entity yükü + MSPT, etkileşim paketi spam'i, tabela spam'i.
+
+## Puanlama
+
+Her ihlal bir ağırlık ekler; puan her saniye azalır. Eşikler: uyarı → hareket kontrollerinde geri ışınlama → karantina (SAS) → ban. Karantinadaki oyuncunun ağırlıkları çarpılır ve ban eşiği düşer. Daha önce karantinaya alınmış oyuncu bir sonraki eşikte direkt ban alır.
+
+## Komutlar
+
+| Komut | Açıklama |
+|---|---|
+| `/sas set` | Karantina merkezini bulunduğun yere ayarla |
+| `/sas add <oyuncu>` | Oyuncuyu karantinaya al |
+| `/sas remove <oyuncu>` | Karantinadan çıkar (eski konumuna döner) |
+| `/sas acquit <oyuncu>` | Temiz çıkar: puanı sıfırla, geçmiş sayacını azalt |
+| `/sas list` | Karantinadakileri listele |
+| `/sas info <oyuncu>` | Puan ve karantina geçmişi |
+| `/sas evidence <oyuncu>` | Son kanıt satırları |
+| `/sas ban <oyuncu>` | Elle ban |
+| `/sas tp <oyuncu>` | Oyuncuya ışınlan |
+| `/sas alerts` | Uyarıları aç/kapat |
+| `/sas reload` | config.yml'i yeniden yükle |
+
+Yetkiler: `smpguard.admin` (yönetim, varsayılan op), `smpguard.alerts` (uyarı görme), `smpguard.bypass` (muafiyet, varsayılan kapalı).
+
+## Derleme
+
+Java 21 ve Maven gerekir:
+
+```
+mvn clean package
+```
+
+Çıktı: `target/SmpGuard.jar`. GitHub Actions her push'ta jar üretir ve `v*` etiketinde GitHub Release oluşturur.
