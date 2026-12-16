@@ -48,3 +48,10 @@ mvn clean package
 ```
 
 Çıktı: `target/SmpGuard.jar`. GitHub Actions her push'ta jar üretir ve `v*` etiketinde GitHub Release oluşturur.
+
+## Sürüm 1.1.0 değişiklikleri
+- **Killaura (çoklu hedef):** `window-ms` (600) içinde `max-targets` (3) farklı oyuncuya vuruş şüphe sayılır.
+- **Envanter tıklama hızı (`invclick`):** saniyede 40'tan fazla envanter tıklaması.
+- **Eşya atma hızı (`dropspam`):** saniyede 15'ten fazla eşya atma.
+- **Çıkış koruması:** oyuncu çıkınca puanı `quit-memory-minutes` (10) dakika bellekte kalır; çıkıp girerek puan sıfırlanamaz. Bu süre sonunda veri bellekten silinir.
+- Bu eşikler oyunda denenmedi; ilk haftada `violations.log` üzerinden ayarlanmalıdır.

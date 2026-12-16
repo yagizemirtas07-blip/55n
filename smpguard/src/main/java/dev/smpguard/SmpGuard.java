@@ -119,6 +119,9 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			ban-command: "tempban {player} {duration} SmpGuard: {reason}"
 			ban-duration: "3d"
 
+			# Çıkış yapan oyuncunun puanı bu kadar dakika bellekte kalır (çıkıp girerek sıfırlamayı engeller).
+			quit-memory-minutes: 10
+
 			# Bu dünyalarda kontroller çalışmaz.
 			ignored-worlds: []
 
@@ -167,6 +170,8 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			    enabled: true
 			    weight: 2.5
 			    max-angle: 70.0    # Bakış ile hedef arasındaki en büyük açı (derece).
+			    max-targets: 3     # window-ms içinde bu kadar FARKLI oyuncuya vuruş = şüphe.
+			    window-ms: 600     # Çoklu hedef penceresi (milisaniye).
 			  wallhit:
 			    enabled: true
 			    weight: 1.5
@@ -202,6 +207,14 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			    min-blocks: 300    # Pencerede en az bu kadar kırılmış blok.
 			    min-rare: 15       # En az bu kadar nadir cevher.
 			    rare-ratio: 0.08   # Nadir/toplam oranı bunu aşarsa.
+			  invclick:
+			    enabled: true
+			    weight: 1.0
+			    max-per-second: 40 # 1 saniyede en fazla envanter tıklaması.
+			  dropspam:
+			    enabled: true
+			    weight: 1.0
+			    max-per-second: 15 # 1 saniyede en fazla eşya atma.
 
 			# Lag ve paket spam kontrolleri (doğrudan ban; yalnızca tekrarlanan tespitte).
 			lag:
@@ -649,6 +662,12 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 				}
 			}
 		}
+		// Çıkan oyuncuların verisi bir süre saklanır, sonra silinir (bellek sızıntısını ve sıfırlamayı engeller).
+		long keep = integer("quit-memory-minutes", 10) * 60_000L;
+		data.entrySet().removeIf(en -> {
+			PData d = en.getValue();
+			return d.quitMs > 0 && now - d.quitMs > keep && !sas.containsKey(en.getKey());
+		});
 		// Karantina otomatik çıkış.
 		int auto = integer("sas.auto-release-minutes", 0);
 		if (auto > 0) {
@@ -969,6 +988,20 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			}
 		}
 
+		// Killaura (çoklu hedef): kısa sürede çok sayıda farklı oyuncuya vuruş.
+		if (checkOn("killaura") && target instanceof Player victim) {
+			long now = System.currentTimeMillis();
+			long window = integer("checks.killaura.window-ms", 600);
+			d.hits.addLast(new Hit(now, victim.getUniqueId()));
+			while (!d.hits.isEmpty() && now - d.hits.peekFirst().t() > window) d.hits.removeFirst();
+			long distinct = d.hits.stream().map(Hit::id).distinct().count();
+			if (distinct >= integer("checks.killaura.max-targets", 3)) {
+				violate(attacker, "killaura", weight("killaura", 2.5),
+					distinct + " farklı oyuncuya " + window + " ms içinde vuruş", false);
+				d.hits.clear();
+			}
+		}
+
 		// WallHit: göz ile hedef arasında geçirgen olmayan blok.
 		if (checkOn("wallhit") && dist > 0.01) {
 			World w = eye.getWorld();
@@ -1114,7 +1147,15 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 	public void onDrop(PlayerDropItemEvent e) {
 		Player p = e.getPlayer();
 		if (exempt(p)) return;
-		pd(p).interactCount++;
+		PData d = pd(p);
+		d.interactCount++;
+		long now = System.currentTimeMillis();
+		d.drops.addLast(now);
+		while (!d.drops.isEmpty() && now - d.drops.peekFirst() > 1000) d.drops.removeFirst();
+		if (checkOn("dropspam") && d.drops.size() > integer("checks.dropspam.max-per-second", 15)) {
+			violate(p, "dropspam", weight("dropspam", 1.0), d.drops.size() + " atma/sn", false);
+			d.drops.clear();
+		}
 		if (sas.containsKey(p.getUniqueId())) e.setCancelled(true);
 	}
 
@@ -1122,7 +1163,15 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 	public void onInventory(InventoryClickEvent e) {
 		HumanEntity h = e.getWhoClicked();
 		if (!(h instanceof Player p) || exempt(p)) return;
-		pd(p).interactCount++;
+		PData d = pd(p);
+		d.interactCount++;
+		long now = System.currentTimeMillis();
+		d.invClicks.addLast(now);
+		while (!d.invClicks.isEmpty() && now - d.invClicks.peekFirst() > 1000) d.invClicks.removeFirst();
+		if (checkOn("invclick") && d.invClicks.size() > integer("checks.invclick.max-per-second", 40)) {
+			violate(p, "invclick", weight("invclick", 1.0), d.invClicks.size() + " envanter tıklaması/sn", false);
+			d.invClicks.clear();
+		}
 		if (sas.containsKey(p.getUniqueId())) e.setCancelled(true);
 	}
 
@@ -1176,6 +1225,7 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onJoin(PlayerJoinEvent e) {
 		Player p = e.getPlayer();
+		pd(p).quitMs = 0;
 		if (sas.containsKey(p.getUniqueId()) && sasCenter != null) {
 			p.teleport(sasCenter);
 			p.sendMessage("§c[SmpGuard] Karantinadasınız. Yetkililer incelemesi bitene kadar bekleyin.");
@@ -1184,11 +1234,12 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 
 	@EventHandler(priority = EventPriority.MONITOR)
 	public void onQuit(PlayerQuitEvent e) {
-		// Puan ve kanıt bellekte kalır; sadece ana oyuncu verisi temizlenir.
+		// Puan ve kanıt, quit-memory-minutes kadar bellekte kalır (everySecond temizler).
 		UUID id = e.getPlayer().getUniqueId();
 		PData d = data.get(id);
 		if (d != null) {
 			d.kbActive = false;
+			d.quitMs = System.currentTimeMillis();
 		}
 		saveSas();
 	}
@@ -1412,7 +1463,15 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 		int signCount;
 		int signStreak;
 		int lagStreak;
+		// dövüş, envanter, eşya atma
+		final Deque<Hit> hits = new ArrayDeque<>();
+		final Deque<Long> invClicks = new ArrayDeque<>();
+		final Deque<Long> drops = new ArrayDeque<>();
+		// çıkış sonrası verinin korunması (0 = oyuncu çevrimiçi)
+		long quitMs;
 	}
+
+	private record Hit(long t, UUID id) {}
 
 	private static final class SasEntry {
 		final String name;
