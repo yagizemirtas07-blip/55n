@@ -6,8 +6,6 @@ on:
       - 'smpguard/**'
       - '.github/workflows/smpguard-build.yml'
   workflow_dispatch:
-  tags:
-    - 'smpguard-v*'
 
 permissions:
   contents: write
