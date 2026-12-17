@@ -14,6 +14,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.URLDecoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -284,6 +285,7 @@ lag:
 webhook:
   enabled: false
   url: ""             # Discord kanal webhook adresi.
+  min-interval-ms: 1200  # Discord hız sınırı için iki mesaj arası en kısa süre; aradakiler atlanır (log ve panelde kalır).
 
 # Web panel: son uyarıları JSON olarak verir. Yalnızca token (en az 16 karakter) ile açılır.
 # Düz HTTP'dir: dışarıya açmadan önce güvenlik duvarı veya ters vekil (reverse proxy) kullanın.
@@ -312,6 +314,7 @@ client-brand:
 	private HttpClient http;
 	private HttpServer panelServer;
 	private boolean webhookWarned;
+	private long lastWebhookMs;
 	private Location sasCenter;
 	private int scanCounter;
 	private int lastScanTick;
@@ -1750,12 +1753,22 @@ client-brand:
 		if (!bool("webhook.enabled", false)) return;
 		String url = str("webhook.url", "");
 		if (url.isBlank()) return;
+		long now = System.currentTimeMillis();
+		if (now - lastWebhookMs < integer("webhook.min-interval-ms", 1200)) return;
+		lastWebhookMs = now;
+		String low = text.toLowerCase(java.util.Locale.ROOT);
+		int color = low.contains("ban") || low.contains("yasaklı") ? 0xE74C3C
+				: low.contains("karantina") || low.contains("sas") ? 0xE67E22
+				: 0xF1C40F;
 		try {
 			if (http == null) http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-			String body = "{\"content\":" + json("[SmpGuard] " + text) + "}";
+			String embed = "{\"embeds\":[{\"title\":\"SmpGuard\",\"description\":" + json(text)
+					+ ",\"color\":" + color
+					+ ",\"timestamp\":" + json(java.time.Instant.now().toString())
+					+ ",\"footer\":{\"text\":\"SmpGuard " + getDescription().getVersion() + "\"}}]}";
 			HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8))
 					.header("Content-Type", "application/json")
-					.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
+					.POST(HttpRequest.BodyPublishers.ofString(embed, StandardCharsets.UTF_8)).build();
 			http.sendAsync(req, HttpResponse.BodyHandlers.discarding()).exceptionally(err -> {
 				warnWebhook(err.getMessage());
 				return null;
@@ -1791,9 +1804,21 @@ client-brand:
 					exch.close();
 					return;
 				}
+				java.util.Map<String, String> q = parseQuery(exch.getRequestURI().getRawQuery());
+				int limit = Math.min(500, Math.max(1, parseIntSafe(q.get("limit"), 100)));
+				String check = q.getOrDefault("check", "").toLowerCase(java.util.Locale.ROOT);
+				String player = q.getOrDefault("player", "").toLowerCase(java.util.Locale.ROOT);
+				java.util.List<String> picked = new java.util.ArrayList<>();
+				for (String line : recentAlerts) {
+					String low = line.toLowerCase(java.util.Locale.ROOT);
+					if (!check.isEmpty() && !low.contains(check)) continue;
+					if (!player.isEmpty() && !low.contains(player)) continue;
+					picked.add(line);
+				}
+				java.util.List<String> tail = picked.subList(Math.max(0, picked.size() - limit), picked.size());
 				StringBuilder sb = new StringBuilder("[");
 				boolean first = true;
-				for (String line : recentAlerts) {
+				for (String line : tail) {
 					if (!first) sb.append(',');
 					sb.append(json(line));
 					first = false;
@@ -1901,5 +1926,26 @@ client-brand:
 			}
 		}
 		return false;
+	}
+
+	private static java.util.Map<String, String> parseQuery(String raw) {
+		java.util.Map<String, String> m = new java.util.HashMap<>();
+		if (raw == null || raw.isBlank()) return m;
+		for (String part : raw.split("&")) {
+			int eq = part.indexOf('=');
+			if (eq <= 0) continue;
+			String k = URLDecoder.decode(part.substring(0, eq), StandardCharsets.UTF_8);
+			String v = URLDecoder.decode(part.substring(eq + 1), StandardCharsets.UTF_8);
+			m.put(k, v);
+		}
+		return m;
+	}
+
+	private static int parseIntSafe(String v, int def) {
+		try {
+			return v == null ? def : Integer.parseInt(v.trim());
+		} catch (NumberFormatException ex) {
+			return def;
+		}
 	}
 }

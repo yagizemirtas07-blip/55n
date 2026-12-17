@@ -88,3 +88,9 @@ mvn clean package
 ## Sürüm 1.6.0 değişiklikleri
 - **Tekne uçma savunması (`boatfly`):** Tekne, yakınında sıvı yokken tick başına 0.25 bloktan fazla yükselirse ya da tek olayda 1.5 bloktan fazla yol alırsa şüpheli sayılır. 3 saniyede 6 şüpheli olay ihlal olur. Eşikler başlangıç tahminidir; gerçek veriyle ayarlanmalıdır.
 - Bu kontrol oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.7.0 değişiklikleri
+- **Discord webhook embed:** Uyarılar artık renkli Discord embed'i olarak gider. Ban içerenler kırmızı, karantina içerenler turuncu, diğerleri sarıdır. Zaman damgası ve sürüm bilgisi eklenmiştir.
+- **Hız sınırı:** `webhook.min-interval-ms` (1200 ms) aralığından sık gelen mesajlar atlanır; bunlar yine `violations.log` ve panelde görünür.
+- **Panel filtreleri:** `GET /api/alerts?limit=100&check=killaura&player=ahmet` biçiminde sorgulanabilir. `limit` en fazla 500'dür.
+- Bu değişiklikler oyunda ve sunucuda denenmedi.
