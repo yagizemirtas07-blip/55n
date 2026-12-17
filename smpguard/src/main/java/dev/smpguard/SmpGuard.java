@@ -136,6 +136,8 @@ ban-duration: "3d"
 
 # Çıkış yapan oyuncunun puanı bu kadar dakika bellekte kalır (çıkıp girerek sıfırlamayı engeller).
 quit-memory-minutes: 10
+log-max-mb: 20        # violations.log bu boyuta (MB) ulaşınca döndürülür.
+log-keep: 5           # Döndürülen kaç eski log dosyası tutulsun (violations.log.1 .. .N).
 
 # Bu dünyalarda kontroller çalışmaz.
 ignored-worlds: []
@@ -576,6 +578,7 @@ client-brand:
 		logExec.submit(() -> {
 			try {
 				if (!getDataFolder().exists() && !getDataFolder().mkdirs()) return;
+					rotateLogIfNeeded();
 				Files.writeString(logFile.toPath(), line, StandardCharsets.UTF_8,
 						StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 			} catch (IOException e) {
@@ -1820,5 +1823,23 @@ client-brand:
 				return;
 			}
 		}
+	}
+
+	/** Sadece log iş parçacığında çağrılır. Dosya log-max-mb'a ulaşınca .1, .2 ... diye kaydırır. */
+	private void rotateLogIfNeeded() {
+		double maxMb = dbl("log-max-mb", 20);
+		if (maxMb <= 0 || logFile == null || !logFile.exists()) return;
+		long max = (long) (maxMb * 1024 * 1024);
+		if (logFile.length() < max) return;
+		int keep = Math.max(1, integer("log-keep", 5));
+		File dir = logFile.getParentFile();
+		String base = logFile.getName();
+		File oldest = new File(dir, base + "." + keep);
+		if (oldest.exists() && !oldest.delete()) getLogger().warning("Eski log silinemedi: " + oldest.getName());
+		for (int i = keep - 1; i >= 1; i--) {
+			File from = new File(dir, base + "." + i);
+			if (from.exists()) from.renameTo(new File(dir, base + "." + (i + 1)));
+		}
+		if (!logFile.renameTo(new File(dir, base + ".1"))) getLogger().warning("Log döndürülemedi.");
 	}
 }

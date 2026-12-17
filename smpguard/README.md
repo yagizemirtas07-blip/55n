@@ -76,3 +76,7 @@ mvn clean package
 - **İstemci markası (`client-brand`):** Girişte oyuncunun bildirdiği istemci markası `violations.log` dosyasına `MARKA` olarak yazılır. `blocklist` içine yazdığın metinlerden biri markada geçiyorsa oyuncu atılır. Liste varsayılan olarak boştur; hangi markaların yasaklanacağına sen karar verirsin.
 - Marka bilgisi istemci tarafından bildirildiği için kolayca değiştirilebilir. Bu yalnızca bir önlemdir, tek başına koruma sağlamaz.
 - Bu değişiklik oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.5.0 değişiklikleri
+- **Log döndürme:** `violations.log` `log-max-mb` (20 MB) değerine ulaşınca `violations.log.1` olur, eskiler kaydırılır ve `log-keep` (5) dosyadan fazlası silinir.
+- Bu değişiklik oyunda ve sunucuda denenmedi.
