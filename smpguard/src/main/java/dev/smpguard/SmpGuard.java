@@ -1779,7 +1779,10 @@ client-brand:
 		int count = 0;
 		while (count < 10 && !webhookQueue.isEmpty()) {
 			String line = webhookQueue.peekFirst();
-			if (desc.length() + line.length() > 3800) break;
+		if (desc.length() + line.length() > 3800) {
+			if (desc.length() > 0) break;
+			line = line.substring(0, Math.min(line.length(), 3000)) + "…";
+		}
 			webhookQueue.pollFirst();
 			count++;
 			String low = line.toLowerCase(java.util.Locale.ROOT);

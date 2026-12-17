@@ -104,3 +104,7 @@ mvn clean package
 - **Atma mesajları config'ten gelir:** `messages.kick-cheat` hile tespitinde oyuncuya gösterilir. Varsayılan: "Hile tespit edildi. Tengo'nun selamı var." `messages.kick-brand` yasaklı istemci markasında gösterilir.
 - Eski config dosyalarında yeni `messages` bölümü açılışta otomatik eklenir (1.5.1 ile gelen tamamlama).
 - Bu değişiklik oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.9.1 değişiklikleri
+- **Webhook kuyruğu düzeltmesi:** Tek başına 3800 karakteri aşan bir uyarı kuyruğun başında takılıp kalıyordu ve arkasındaki uyarılar Discord'a hiç gitmiyordu. Artık böyle bir satır kırpılarak gönderiliyor.
+- Bu değişiklik oyunda ve sunucuda denenmedi.
