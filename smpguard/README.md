@@ -63,3 +63,10 @@ mvn clean package
 - **Discord webhook:** `webhook.enabled: true` ve `webhook.url` ile uyarılar ve cezalar kanala düşer.
 - **Web panel:** `panel.enabled: true`, `panel.token` (en az 16 karakter) ile `GET /api/alerts` son uyarıları JSON verir. Düz HTTP'dir; dışarıya açmadan önce güvenlik duvarı veya ters vekil kullanın.
 - Bu özellikler oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.3.0 değişiklikleri
+- **Bakmadan kırma (nuker):** Kırılan blok bakış yönünden 75°'den fazla uzaktaysa sayılır; 1 saniyede 3 olursa ihlal.
+- **Kol sallamasız eylem (`noswing`):** Kırma veya vuruş, son kol sallamasından 600 ms sonra gelirse sayılır; 10 saniyede 4 olursa ihlal. Düşük ağırlıklı; paket gecikmesi yanlış pozitif üretebilir.
+- **Yanlış pozitif azaltma:** TPS 18.5'in altındayken hız, uçuş ve yakınlık kontrolleri durur (`tps-exempt-below`). Hız kontrolü, oyuncunun pingine göre tolerans kazanır. Levitasyon etkisindeyken uçuş kontrolü durur.
+- **Komutlar:** `/sas help` tüm alt komutları Türkçe açıklar. `/sas status` TPS, MSPT ve açık kontrol sayısını gösterir. `/sas top` en yüksek puanlı oyuncuları listeler. Bilinmeyen alt komutta yardım önerilir.
+- Bu değişiklikler oyunda ve sunucuda denenmedi.

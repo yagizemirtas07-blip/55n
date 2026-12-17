@@ -122,6 +122,7 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			  ban: 50           # Doğrudan ban.
 
 			decay-per-second: 1.0   # Saniyede azalan puan.
+			tps-exempt-below: 18.5  # Sunucu TPS bu değerin altındaysa hız, uçuş ve yakınlık kontrolleri geçici olarak durur.
 			strict-mode: false      # true: tüm ağırlıklar çarpılır (daha sert).
 			strict-multiplier: 1.5  # Strict modda çarpan.
 			sas-multiplier: 1.5     # Karantinadaki oyuncunun ağırlık çarpanı.
@@ -202,6 +203,8 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			    enabled: true
 			    weight: 1.5
 			    max-breaks: 25     # 1 saniyede en fazla kırma.
+			    max-angle: 75.0    # Blok, bakış yönünden bu açıdan fazla uzaktaysa 'bakmadan kırma' sayılır.
+			    min-off-angle: 3   # 1 saniyede bu kadar bakmadan kırma olursa ihlal.
 			  fastplace:
 			    enabled: true
 			    weight: 1.5
@@ -246,6 +249,11 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			    sample: 20         # Son kaç uzun menzil atışına bakılır.
 			    min-samples: 12    # Değerlendirme için gereken en az atış.
 			    max-ratio: 0.9     # İsabet oranı bunun üstündeyse ihlal.
+			  noswing:
+			    enabled: true
+			    weight: 1.0
+			    grace-ms: 600      # Kol sallamadan sonra bu süre içinde gelen kırma/vuruş normal sayılır.
+			    min-count: 4       # 10 saniyede bu kadar kol sallamasız eylem olursa ihlal.
 
 			# Lag ve paket spam kontrolleri (doğrudan ban; yalnızca tekrarlanan tespitte).
 			lag:
@@ -287,6 +295,7 @@ panel:
 	private Location sasCenter;
 	private int scanCounter;
 	private int lastScanTick;
+	private double tpsCache = 20.0;
 
 	private ExecutorService logExec;
 	private File logFile;
@@ -686,6 +695,7 @@ panel:
 	}
 
 	private void everySecond() {
+		tpsCache = currentTps();
 		// Puan azalması.
 		double dec = dbl("decay-per-second", 1.0);
 		long now = System.currentTimeMillis();
@@ -885,8 +895,9 @@ panel:
 			}
 		}
 
+		boolean laggy = tpsCache < dbl("tps-exempt-below", 18.5);
 		boolean exemptMove = p.isFlying() || p.getAllowFlight() || p.isInsideVehicle()
-				|| recentlyTp(d) || recentlyKb(d) || recentlyDmg(d) || p.isGliding()
+				|| recentlyTp(d) || recentlyKb(d) || recentlyDmg(d) || p.isGliding() || laggy || p.hasPotionEffect(PotionEffectType.LEVITATION)
 				|| System.currentTimeMillis() < d.slimeUntil;
 		if (onSlimeOrHoney(to)) d.slimeUntil = System.currentTimeMillis() + SLIME_EXEMPT_MS;
 
@@ -901,7 +912,7 @@ panel:
 		if (spd != null) amp = spd.getAmplifier() + 1;
 		double perTick = SPEED_PER_TICK * (1 + 0.2 * amp);
 		d.speedBucket = Math.max(0, d.speedBucket - perTick * tickDelta) + dist;
-		double limit = perTick * integer("checks.speed.burst-ticks", 10) + dbl("checks.speed.slack", 0.3);
+		double limit = perTick * integer("checks.speed.burst-ticks", 10) + dbl("checks.speed.slack", 0.3) + Math.min(1.0, p.getPing() / 250.0);
 		if (!exemptMove && checkOn("speed") && d.speedBucket > limit && dist > 0) {
 			violate(p, "speed", weight("speed", 1.0),
 					"kova " + fmt(d.speedBucket) + " > " + fmt(limit), true);
@@ -1001,6 +1012,7 @@ panel:
 		Entity target = e.getEntity();
 		if (!(target instanceof LivingEntity)) return;
 		PData d = pd(attacker);
+		checkNoSwing(attacker, d, System.currentTimeMillis());
 
 		// Karantinadaki oyuncu saldıramaz.
 		if (sas.containsKey(attacker.getUniqueId())) {
@@ -1082,6 +1094,7 @@ panel:
 		PData d = pd(p);
 		long now = System.currentTimeMillis();
 		d.clicks.addLast(now);
+		d.lastSwingMs = now;
 		while (!d.clicks.isEmpty() && now - d.clicks.peekFirst() > 1000) d.clicks.removeFirst();
 		if (checkOn("autoclicker") && d.clicks.size() > integer("checks.autoclicker.max-cps", 20)) {
 			violate(p, "autoclicker", weight("autoclicker", 2.0), d.clicks.size() + " CPS", false);
@@ -1124,6 +1137,8 @@ panel:
 		PData d = pd(p);
 		long now = System.currentTimeMillis();
 		Block b = e.getBlock();
+		checkNoSwing(p, d, now);
+		checkBreakAngle(p, b, d, now);
 
 		// Nuker: 1 saniyede kırma.
 		d.breaks.addLast(now);
@@ -1310,7 +1325,7 @@ panel:
 			return true;
 		}
 		if (args.length == 0) {
-			sender.sendMessage("§6SmpGuard §7komutları: §fset, add, remove, acquit, list, info, evidence, ban, tp, alerts, reload");
+			sendHelp(sender);
 			return true;
 		}
 		String sub = args[0].toLowerCase(java.util.Locale.ROOT);
@@ -1425,9 +1440,88 @@ panel:
 				reloadAll();
 				sender.sendMessage("§aSmpGuard yapılandırması yeniden yüklendi.");
 			}
-			default -> sender.sendMessage("§cBilinmeyen alt komut: §f" + sub);
+			case "help" -> sendHelp(sender);
+			case "status" -> {
+				sender.sendMessage("§6SmpGuard durumu");
+				sender.sendMessage("§7TPS: §f" + fmt(currentTps()) + "  §7MSPT: §f" + fmt(serverMspt()) + "  §7Çevrimiçi: §f" + Bukkit.getOnlinePlayers().size());
+				sender.sendMessage("§7Karantinadakiler: §f" + sas.size() + "  §7İzlenen oyuncu: §f" + data.size());
+				sender.sendMessage("§7Açık kontrol: §f" + enabledChecks() + "§7/§f" + CHECK_NAMES.length);
+			}
+			case "top" -> {
+				List<Map.Entry<String, Double>> rows = new ArrayList<>();
+				for (Map.Entry<UUID, PData> en : data.entrySet()) {
+					if (en.getValue().vl <= 0) continue;
+					String name = Bukkit.getOfflinePlayer(en.getKey()).getName();
+					rows.add(Map.entry(name == null ? en.getKey().toString() : name, en.getValue().vl));
+				}
+				if (rows.isEmpty()) {
+					sender.sendMessage("§7Puanı olan oyuncu yok.");
+					return true;
+				}
+				rows.sort(Map.Entry.<String, Double>comparingByValue().reversed());
+				sender.sendMessage("§6En yüksek puanlar:");
+				for (int i = 0; i < Math.min(10, rows.size()); i++) {
+					sender.sendMessage("§f" + (i + 1) + ". §e" + rows.get(i).getKey() + " §7VL=" + fmt(rows.get(i).getValue()));
+				}
+			}
+			default -> sender.sendMessage("§cBilinmeyen alt komut: §f" + sub + " §7(yardım için §f/sas help§7)");
 		}
 		return true;
+	}
+
+	private static final String[] CHECK_NAMES = {"speed", "fly", "nofall", "jesus", "elytra", "timer", "badpackets",
+		"reach", "killaura", "wallhit", "autoclicker", "antikb", "nuker", "fastplace", "blockreach", "freecam",
+		"xray", "totem", "scaffold", "bowaim", "invclick", "dropspam", "noswing"};
+
+	private int enabledChecks() {
+		int n = 0;
+		for (String c : CHECK_NAMES) if (checkOn(c)) n++;
+		return n;
+	}
+
+	private void sendHelp(CommandSender s) {
+		s.sendMessage("§6SmpGuard §7— /sas komutları");
+		s.sendMessage("§f/sas set §7— karantina merkezini bulunduğun yere ayarlar");
+		s.sendMessage("§f/sas add <oyuncu> §7— oyuncuyu karantinaya alır");
+		s.sendMessage("§f/sas remove <oyuncu> §7— karantinadan çıkarır (eski konumuna döner)");
+		s.sendMessage("§f/sas acquit <oyuncu> §7— temiz çıkarır, puanı ve geçmişi sıfırlar");
+		s.sendMessage("§f/sas list §7— karantinadakileri listeler");
+		s.sendMessage("§f/sas info <oyuncu> §7— puan ve karantina durumu");
+		s.sendMessage("§f/sas top §7— en yüksek puanlı oyuncular");
+		s.sendMessage("§f/sas evidence <oyuncu> §7— son kanıt satırları");
+		s.sendMessage("§f/sas ban <oyuncu> §7— ban uygular");
+		s.sendMessage("§f/sas tp <oyuncu> §7— oyuncunun yanına ışınlanır");
+		s.sendMessage("§f/sas status §7— TPS, MSPT ve açık kontrol sayısı");
+		s.sendMessage("§f/sas alerts §7— uyarıları açar/kapatır");
+		s.sendMessage("§f/sas reload §7— config.yml dosyasını yeniden yükler");
+	}
+
+	/** Kol sallamadan kırma/vuruş: son swing'den grace-ms sonra gelen eylemler sayılır. */
+	private void checkNoSwing(Player p, PData d, long now) {
+		if (!checkOn("noswing") || now - d.lastSwingMs <= dbl("checks.noswing.grace-ms", 600)) return;
+		d.noSwingTimes.addLast(now);
+		while (!d.noSwingTimes.isEmpty() && now - d.noSwingTimes.peekFirst() > 10_000) d.noSwingTimes.removeFirst();
+		if (d.noSwingTimes.size() >= integer("checks.noswing.min-count", 4)) {
+			violate(p, "noswing", weight("noswing", 1.0), d.noSwingTimes.size() + " kol sallamasız eylem/10 sn", false);
+			d.noSwingTimes.clear();
+		}
+	}
+
+	/** Bakmadan kırma: kırılan blok bakış yönünden çok uzaksa (nuker benzeri). */
+	private void checkBreakAngle(Player p, Block b, PData d, long now) {
+		if (!checkOn("nuker")) return;
+		Location eye = p.getEyeLocation();
+		Vector toB = b.getLocation().add(0.5, 0.5, 0.5).toVector().subtract(eye.toVector());
+		if (toB.lengthSquared() < 1e-6) return;
+		double cos = toB.normalize().dot(eye.getDirection().normalize());
+		double ang = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, cos))));
+		if (ang <= dbl("checks.nuker.max-angle", 75.0)) return;
+		d.offAngle.addLast(now);
+		while (!d.offAngle.isEmpty() && now - d.offAngle.peekFirst() > 1000) d.offAngle.removeFirst();
+		if (d.offAngle.size() >= integer("checks.nuker.min-off-angle", 3)) {
+			violate(p, "nuker", weight("nuker", 1.5), "bakmadan kırma: " + fmt(ang) + "° (" + d.offAngle.size() + "/sn)", false);
+			d.offAngle.clear();
+		}
 	}
 
 	private Player target(CommandSender sender, String[] args) {
@@ -1461,7 +1555,7 @@ panel:
 	public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
 		List<String> out = new ArrayList<>();
 		if (args.length == 1) {
-			for (String s : List.of("set", "add", "remove", "acquit", "list", "info", "evidence", "ban", "tp", "alerts", "reload")) {
+			for (String s : List.of("set", "add", "remove", "acquit", "list", "info", "evidence", "ban", "tp", "alerts", "reload", "help", "status", "top")) {
 				if (s.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))) out.add(s);
 			}
 			return out;
@@ -1531,6 +1625,10 @@ panel:
 		int scaffoldStreak;
 		int lastScaffoldTick = -100;
 		final Deque<Boolean> bowOutcomes = new ArrayDeque<>();
+		// kol sallamasız eylem ve bakmadan kırma
+		long lastSwingMs;
+		final Deque<Long> noSwingTimes = new ArrayDeque<>();
+		final Deque<Long> offAngle = new ArrayDeque<>();
 	}
 
 	private record Hit(long t, UUID id) {}
