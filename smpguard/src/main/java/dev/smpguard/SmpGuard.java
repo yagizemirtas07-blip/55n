@@ -2,6 +2,10 @@ package dev.smpguard;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.World;
+import org.bukkit.entity.Boat;
+import org.bukkit.entity.Entity;
+import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -207,6 +211,12 @@ checks:
     max-breaks: 25     # 1 saniyede en fazla kırma.
     max-angle: 75.0    # Blok, bakış yönünden bu açıdan fazla uzaktaysa 'bakmadan kırma' sayılır.
     min-off-angle: 3   # 1 saniyede bu kadar bakmadan kırma olursa ihlal.
+  boatfly:
+    enabled: true
+    weight: 1.5
+    max-rise: 0.25     # Suda olmayan teknenin tick başına bu değerden fazla yükselmesi şüphe.
+    max-step: 1.5      # Tek hareket olayında tekne bu mesafeden fazla yol alırsa şüphe.
+    min-count: 6       # 3 saniyede bu kadar şüpheli hareket olursa ihlal.
   fastplace:
     enabled: true
     weight: 1.5
@@ -1640,6 +1650,7 @@ client-brand:
 		long lastSwingMs;
 		final Deque<Long> noSwingTimes = new ArrayDeque<>();
 		final Deque<Long> offAngle = new ArrayDeque<>();
+		final Deque<Long> boatSus = new ArrayDeque<>();
 	}
 
 	private record Hit(long t, UUID id) {}
@@ -1841,5 +1852,54 @@ client-brand:
 			if (from.exists()) from.renameTo(new File(dir, base + "." + (i + 1)));
 		}
 		if (!logFile.renameTo(new File(dir, base + ".1"))) getLogger().warning("Log döndürülemedi.");
+	}
+
+	// ------------------------------------------------------------------ tekne uçma (boat fly) savunması
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onBoatMove(VehicleMoveEvent e) {
+		if (!(e.getVehicle() instanceof Boat boat) || !checkOn("boatfly")) return;
+		Player rider = null;
+		for (Entity en : boat.getPassengers()) {
+			if (en instanceof Player pl) { rider = pl; break; }
+		}
+		if (rider == null || exempt(rider)) return;
+		Location from = e.getFrom();
+		Location to = e.getTo();
+		if (from == null || to == null || !from.getWorld().equals(to.getWorld())) return;
+
+		double dy = to.getY() - from.getY();
+		double step = Math.hypot(to.getX() - from.getX(), to.getZ() - from.getZ());
+		String why = null;
+		if (dy > dbl("checks.boatfly.max-rise", 0.25) && !nearLiquid(to, 2)) {
+			why = "suda olmayan tekne yükseliyor (" + fmt(dy) + ")";
+		} else if (step > dbl("checks.boatfly.max-step", 1.5)) {
+			why = "tekne çok hızlı (" + fmt(step) + " blok/olay)";
+		}
+		if (why == null) return;
+
+		PData d = pd(rider);
+		long now = System.currentTimeMillis();
+		d.boatSus.addLast(now);
+		while (!d.boatSus.isEmpty() && now - d.boatSus.peekFirst() > 3000) d.boatSus.removeFirst();
+		if (d.boatSus.size() >= integer("checks.boatfly.min-count", 6)) {
+			violate(rider, "boatfly", weight("boatfly", 1.5), why, false);
+			d.boatSus.clear();
+		}
+	}
+
+	/** Verilen konumun 'r' blok çevresinde sıvı (su vb.) var mı. Tekne suda gezebildiği için yükselme kontrolünde kullanılır. */
+	private static boolean nearLiquid(Location l, int r) {
+		World w = l.getWorld();
+		int bx = l.getBlockX(), by = l.getBlockY(), bz = l.getBlockZ();
+		for (int x = -r; x <= r; x++) {
+			for (int y = -r; y <= r; y++) {
+				for (int z = -r; z <= r; z++) {
+					Block b = w.getBlockAt(bx + x, by + y, bz + z);
+					if (b.isLiquid()) return true;
+				}
+			}
+		}
+		return false;
 	}
 }

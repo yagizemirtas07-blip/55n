@@ -84,3 +84,7 @@ mvn clean package
 ## Sürüm 1.5.1 değişiklikleri
 - **Config tamamlama açılışta da çalışır:** Eski `config.yml` dosyası olan sunucularda, eksik yeni bölümler (`client-brand`, `log-max-mb` vb.) açılışta dosyaya eklenir. Mevcut değerlerin korunur. Not: dosya yeniden yazıldığı için kendi yazdığın yorum satırları silinebilir.
 - Bu değişiklik oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.6.0 değişiklikleri
+- **Tekne uçma savunması (`boatfly`):** Tekne, yakınında sıvı yokken tick başına 0.25 bloktan fazla yükselirse ya da tek olayda 1.5 bloktan fazla yol alırsa şüpheli sayılır. 3 saniyede 6 şüpheli olay ihlal olur. Eşikler başlangıç tahminidir; gerçek veriyle ayarlanmalıdır.
+- Bu kontrol oyunda ve sunucuda denenmedi.
