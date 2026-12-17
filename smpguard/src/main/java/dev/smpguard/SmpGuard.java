@@ -298,6 +298,10 @@ panel:
 # İstemci markası kontrolü: girişte oyuncunun bildirdiği istemci markası loglanır.
 # blocklist doluysa, marka bu metinlerden birini içeriyorsa oyuncu atılır (büyük/küçük harf fark etmez).
 # Marka bilgisi istemci tarafından bildirilir; kolayca değiştirilebilir, tek başına yeterli bir önlem değildir.
+# Oyuncuya gösterilen mesajlar. {reason} atılma sebebiyle değiştirilir.
+messages:
+  kick-cheat: "Hile tespit edildi. Tengo'nun selamı var."
+  kick-brand: "Bu istemci sunucuda kullanılamaz."
 client-brand:
   enabled: false
   log-all: true
@@ -579,7 +583,7 @@ client-brand:
 		sendAlert("§4[SmpGuard] §f" + p.getName() + " §4cezalandırıldı §8(" + reason + ")");
 		sas.remove(p.getUniqueId());
 		saveSas();
-		p.kick(Component.text("SmpGuard: Hile şüphesi nedeniyle uzaklaştırıldınız."));
+		p.kick(Component.text(str("messages.kick-cheat", "Hile tespit edildi. Tengo'nun selamı var.")));
 		Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
 	}
 
@@ -1903,7 +1907,7 @@ client-brand:
 			if (low.contains(bad.toLowerCase(java.util.Locale.ROOT))) {
 				log("MARKA-YASAK", p.getName(), "brand", brand, p.getLocation());
 				sendAlert("§c[SmpGuard] §f" + p.getName() + " §cyasaklı istemci markası: §f" + brand);
-				p.kick(Component.text("SmpGuard: Bu istemci sunucuda kullanılamaz."));
+				p.kick(Component.text(str("messages.kick-brand", "Bu istemci sunucuda kullanılamaz.")));
 				return;
 			}
 		}

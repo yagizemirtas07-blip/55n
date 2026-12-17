@@ -99,3 +99,8 @@ mvn clean package
 - **Webhook kuyruğu:** Mesajlar artık düşürülmez. Sıraya alınır ve `webhook.min-interval-ms` (1200 ms) aralığında en çok 10 satırlık tek bir embed olarak gönderilir. Kuyruk en fazla 500 satır tutar; daha eskiler atılır.
 - **Durum uç noktası:** `GET /api/status` (aynı Bearer token ile) TPS, MSPT, çevrimiçi sayısı, karantina ve izlenen oyuncu sayısını ve webhook kuyruk uzunluğunu JSON olarak verir. Değerler her saniye güncellenir.
 - Bu değişiklikler oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.9.0 değişiklikleri
+- **Atma mesajları config'ten gelir:** `messages.kick-cheat` hile tespitinde oyuncuya gösterilir. Varsayılan: "Hile tespit edildi. Tengo'nun selamı var." `messages.kick-brand` yasaklı istemci markasında gösterilir.
+- Eski config dosyalarında yeni `messages` bölümü açılışta otomatik eklenir (1.5.1 ile gelen tamamlama).
+- Bu değişiklik oyunda ve sunucuda denenmedi.
