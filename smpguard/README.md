@@ -70,3 +70,9 @@ mvn clean package
 - **Yanlış pozitif azaltma:** TPS 18.5'in altındayken hız, uçuş ve yakınlık kontrolleri durur (`tps-exempt-below`). Hız kontrolü, oyuncunun pingine göre tolerans kazanır. Levitasyon etkisindeyken uçuş kontrolü durur.
 - **Komutlar:** `/sas help` tüm alt komutları Türkçe açıklar. `/sas status` TPS, MSPT ve açık kontrol sayısını gösterir. `/sas top` en yüksek puanlı oyuncuları listeler. Bilinmeyen alt komutta yardım önerilir.
 - Bu değişiklikler oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.4.0 değişiklikleri
+- **Düzeltme:** 1.2.0 ve 1.3.0 config dosyası girinti hatası yüzünden geçersiz YAML üretiyordu ve plugin açılamayabilirdi. Bu sürümde düzeltildi. Eski sürümü kullandıysan `plugins/SmpGuard/config.yml` dosyasını silip yeniden başlat (ya da `webhook`/`panel` bölümlerini elle düzelt).
+- **İstemci markası (`client-brand`):** Girişte oyuncunun bildirdiği istemci markası `violations.log` dosyasına `MARKA` olarak yazılır. `blocklist` içine yazdığın metinlerden biri markada geçiyorsa oyuncu atılır. Liste varsayılan olarak boştur; hangi markaların yasaklanacağına sen karar verirsin.
+- Marka bilgisi istemci tarafından bildirildiği için kolayca değiştirilebilir. Bu yalnızca bir önlemdir, tek başına koruma sağlamaz.
+- Bu değişiklik oyunda ve sunucuda denenmedi.

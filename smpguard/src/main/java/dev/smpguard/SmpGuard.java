@@ -106,167 +106,167 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 	private static final long XRAY_COOLDOWN_MS = 30_000;
 	/** Varsayılan config (Türkçe yorumlu). İlk açılışta config.yml olarak yazılır. */
 	private static final String DEFAULT_CONFIG = """
-			# SmpGuard yapılandırması
-			# Değiştirdikten sonra oyunda /sas reload yazın.
-			# Kurallar:
-			#  - Her ihlal bir "ağırlık" (weight) ekler.
-			#  - Puan (VL) her saniye decay-per-second kadar azalır; tek yanlış alarm kimseyi cezalandırmaz.
-			#  - Eşiklere ulaşınca sırayla: uyarı -> ışınlama (hareket) -> karantina (SAS) -> ban.
+# SmpGuard yapılandırması
+# Değiştirdikten sonra oyunda /sas reload yazın.
+# Kurallar:
+#  - Her ihlal bir "ağırlık" (weight) ekler.
+#  - Puan (VL) her saniye decay-per-second kadar azalır; tek yanlış alarm kimseyi cezalandırmaz.
+#  - Eşiklere ulaşınca sırayla: uyarı -> ışınlama (hareket) -> karantina (SAS) -> ban.
 
-			# Eşikler (VL)
-			thresholds:
-			  alert: 5          # Yetkililere uyarı gönderilir.
-			  setback: 10       # Hareket kontrollerinde son güvenli konuma döner.
-			  sas: 20           # Karantinaya (SAS) alınır.
-			  sas-ban: 35       # Karantinadayken bu eşikte ban.
-			  ban: 50           # Doğrudan ban.
+# Eşikler (VL)
+thresholds:
+  alert: 5          # Yetkililere uyarı gönderilir.
+  setback: 10       # Hareket kontrollerinde son güvenli konuma döner.
+  sas: 20           # Karantinaya (SAS) alınır.
+  sas-ban: 35       # Karantinadayken bu eşikte ban.
+  ban: 50           # Doğrudan ban.
 
-			decay-per-second: 1.0   # Saniyede azalan puan.
-			tps-exempt-below: 18.5  # Sunucu TPS bu değerin altındaysa hız, uçuş ve yakınlık kontrolleri geçici olarak durur.
-			strict-mode: false      # true: tüm ağırlıklar çarpılır (daha sert).
-			strict-multiplier: 1.5  # Strict modda çarpan.
-			sas-multiplier: 1.5     # Karantinadaki oyuncunun ağırlık çarpanı.
-			sas-repeat-limit: 2     # Bu kadar karantinadan sonra bir sonraki eşikte direkt ban.
-			cooldown-seconds: 3     # Aynı oyuncu için uyarı arası bekleme (saniye).
-			log-violations: true    # false ise hiçbir dosya yazılmaz.
+decay-per-second: 1.0   # Saniyede azalan puan.
+tps-exempt-below: 18.5  # Sunucu TPS bu değerin altındaysa hız, uçuş ve yakınlık kontrolleri geçici olarak durur.
+strict-mode: false      # true: tüm ağırlıklar çarpılır (daha sert).
+strict-multiplier: 1.5  # Strict modda çarpan.
+sas-multiplier: 1.5     # Karantinadaki oyuncunun ağırlık çarpanı.
+sas-repeat-limit: 2     # Bu kadar karantinadan sonra bir sonraki eşikte direkt ban.
+cooldown-seconds: 3     # Aynı oyuncu için uyarı arası bekleme (saniye).
+log-violations: true    # false ise hiçbir dosya yazılmaz.
 
-			# Ban komutu. Yer tutucular: {player} {duration} {reason}
-			ban-command: "tempban {player} {duration} SmpGuard: {reason}"
-			ban-duration: "3d"
+# Ban komutu. Yer tutucular: {player} {duration} {reason}
+ban-command: "tempban {player} {duration} SmpGuard: {reason}"
+ban-duration: "3d"
 
-			# Çıkış yapan oyuncunun puanı bu kadar dakika bellekte kalır (çıkıp girerek sıfırlamayı engeller).
-			quit-memory-minutes: 10
+# Çıkış yapan oyuncunun puanı bu kadar dakika bellekte kalır (çıkıp girerek sıfırlamayı engeller).
+quit-memory-minutes: 10
 
-			# Bu dünyalarda kontroller çalışmaz.
-			ignored-worlds: []
+# Bu dünyalarda kontroller çalışmaz.
+ignored-worlds: []
 
-			# Karantina (SAS)
-			sas:
-			  radius: 8               # Merkezin bu kadar dışına çıkan oyuncu merkeze döner.
-			  auto-release-minutes: 0 # 0 = otomatik çıkış yok. >0: bu süre ihlal olmazsa çıkar.
-			  allowed-commands:       # Karantinadayken kullanılabilen komutlar.
-			    - "sas"
-			    - "msg"
-			    - "r"
-			    - "help"
+# Karantina (SAS)
+sas:
+  radius: 8               # Merkezin bu kadar dışına çıkan oyuncu merkeze döner.
+  auto-release-minutes: 0 # 0 = otomatik çıkış yok. >0: bu süre ihlal olmazsa çıkar.
+  allowed-commands:       # Karantinadayken kullanılabilen komutlar.
+    - "sas"
+    - "msg"
+    - "r"
+    - "help"
 
-			checks:
-			  speed:
-			    enabled: true
-			    weight: 1.0
-			    burst-ticks: 10     # Kova kaç tick'lik sıçramayı tolere eder.
-			    slack: 0.3          # Ek tolerans (blok).
-			  fly:
-			    enabled: true
-			    weight: 2.0
-			    max-rise: 0.6       # Tick başına en fazla yükselme (blok), Jump Boost ile artar.
-			    hover-ticks: 12     # Havada bu kadar tick yükselmeden/alçalmadan asılı kalırsa ihlal.
-			  nofall:
-			    enabled: true
-			    weight: 3.0
-			  jesus:
-			    enabled: true
-			    weight: 1.0
-			  elytra:
-			    enabled: true
-			    weight: 2.0
-			  timer:
-			    enabled: true
-			    weight: 1.0
-			    max-packets: 26    # Saniyede en fazla hareket paketi (TPS >= 19 iken).
-			  badpackets:
-			    enabled: true
-			    weight: 5.0
-			  reach:
-			    enabled: true
-			    weight: 2.0
-			    max-distance: 3.2  # Oyuncu sınırı (blok); ping toleransı ayrıca eklenir.
-			  killaura:
-			    enabled: true
-			    weight: 2.5
-			    max-angle: 70.0    # Bakış ile hedef arasındaki en büyük açı (derece).
-			    max-targets: 3     # window-ms içinde bu kadar FARKLI oyuncuya vuruş = şüphe.
-			    window-ms: 600     # Çoklu hedef penceresi (milisaniye).
-			  wallhit:
-			    enabled: true
-			    weight: 1.5
-			  autoclicker:
-			    enabled: true
-			    weight: 2.0
-			    max-cps: 20        # 1 saniyede en fazla kol sallama.
-			    min-sd: 15         # Ritim standart sapması (ms) bu değerin altındaysa robotik sayılır.
-			  antikb:
-			    enabled: true
-			    weight: 2.0
-			    min-ratio: 0.25    # Beklenenin bu oranından az hareket ederse ihlal.
-			  nuker:
-			    enabled: true
-			    weight: 1.5
-			    max-breaks: 25     # 1 saniyede en fazla kırma.
-			    max-angle: 75.0    # Blok, bakış yönünden bu açıdan fazla uzaktaysa 'bakmadan kırma' sayılır.
-			    min-off-angle: 3   # 1 saniyede bu kadar bakmadan kırma olursa ihlal.
-			  fastplace:
-			    enabled: true
-			    weight: 1.5
-			    max-places: 20     # 1 saniyede en fazla yerleştirme.
-			  blockreach:
-			    enabled: true
-			    weight: 2.0
-			    max-distance: 5.0
-			  freecam:
-			    enabled: true
-			    weight: 1.0
-			    crosshair-tolerance: 2.5  # İmleç bloğu ile etkileşilen blok arası en büyük fark (blok).
-			  xray:
-			    enabled: true
-			    weight: 2.0
-			    window-minutes: 10
-			    min-blocks: 300    # Pencerede en az bu kadar kırılmış blok.
-			    min-rare: 15       # En az bu kadar nadir cevher.
-			    rare-ratio: 0.08   # Nadir/toplam oranı bunu aşarsa.
-			  invclick:
-			    enabled: true
-			    weight: 1.0
-			    max-per-second: 40 # 1 saniyede en fazla envanter tıklaması.
-			  dropspam:
-			    enabled: true
-			    weight: 1.0
-			    max-per-second: 15 # 1 saniyede en fazla eşya atma.
-			  totem:
-			    enabled: true
-			    weight: 2.0
-			    window-ms: 2000    # Totem hareketi penceresi (ms).
-			    max-moves: 4       # Pencerede en fazla totem hareketi (eşya değiştirme / offhand).
-			  scaffold:
-			    enabled: true
-			    weight: 1.0
-			    min-pitch: 70.0    # Bakış bu açının üstündeyse (aşağı bakış) kontrol edilir.
-			    streak: 14         # Ardışık aşağı blok yerleştirme eşiği. Köprü kurma ile karışabilir.
-			  bowaim:
-			    enabled: true
-			    weight: 2.0
-			    min-range: 15.0    # Bu menzilin (blok) üstündeki atışlar sayılır.
-			    sample: 20         # Son kaç uzun menzil atışına bakılır.
-			    min-samples: 12    # Değerlendirme için gereken en az atış.
-			    max-ratio: 0.9     # İsabet oranı bunun üstündeyse ihlal.
-			  noswing:
-			    enabled: true
-			    weight: 1.0
-			    grace-ms: 600      # Kol sallamadan sonra bu süre içinde gelen kırma/vuruş normal sayılır.
-			    min-count: 4       # 10 saniyede bu kadar kol sallamasız eylem olursa ihlal.
+checks:
+  speed:
+    enabled: true
+    weight: 1.0
+    burst-ticks: 10     # Kova kaç tick'lik sıçramayı tolere eder.
+    slack: 0.3          # Ek tolerans (blok).
+  fly:
+    enabled: true
+    weight: 2.0
+    max-rise: 0.6       # Tick başına en fazla yükselme (blok), Jump Boost ile artar.
+    hover-ticks: 12     # Havada bu kadar tick yükselmeden/alçalmadan asılı kalırsa ihlal.
+  nofall:
+    enabled: true
+    weight: 3.0
+  jesus:
+    enabled: true
+    weight: 1.0
+  elytra:
+    enabled: true
+    weight: 2.0
+  timer:
+    enabled: true
+    weight: 1.0
+    max-packets: 26    # Saniyede en fazla hareket paketi (TPS >= 19 iken).
+  badpackets:
+    enabled: true
+    weight: 5.0
+  reach:
+    enabled: true
+    weight: 2.0
+    max-distance: 3.2  # Oyuncu sınırı (blok); ping toleransı ayrıca eklenir.
+  killaura:
+    enabled: true
+    weight: 2.5
+    max-angle: 70.0    # Bakış ile hedef arasındaki en büyük açı (derece).
+    max-targets: 3     # window-ms içinde bu kadar FARKLI oyuncuya vuruş = şüphe.
+    window-ms: 600     # Çoklu hedef penceresi (milisaniye).
+  wallhit:
+    enabled: true
+    weight: 1.5
+  autoclicker:
+    enabled: true
+    weight: 2.0
+    max-cps: 20        # 1 saniyede en fazla kol sallama.
+    min-sd: 15         # Ritim standart sapması (ms) bu değerin altındaysa robotik sayılır.
+  antikb:
+    enabled: true
+    weight: 2.0
+    min-ratio: 0.25    # Beklenenin bu oranından az hareket ederse ihlal.
+  nuker:
+    enabled: true
+    weight: 1.5
+    max-breaks: 25     # 1 saniyede en fazla kırma.
+    max-angle: 75.0    # Blok, bakış yönünden bu açıdan fazla uzaktaysa 'bakmadan kırma' sayılır.
+    min-off-angle: 3   # 1 saniyede bu kadar bakmadan kırma olursa ihlal.
+  fastplace:
+    enabled: true
+    weight: 1.5
+    max-places: 20     # 1 saniyede en fazla yerleştirme.
+  blockreach:
+    enabled: true
+    weight: 2.0
+    max-distance: 5.0
+  freecam:
+    enabled: true
+    weight: 1.0
+    crosshair-tolerance: 2.5  # İmleç bloğu ile etkileşilen blok arası en büyük fark (blok).
+  xray:
+    enabled: true
+    weight: 2.0
+    window-minutes: 10
+    min-blocks: 300    # Pencerede en az bu kadar kırılmış blok.
+    min-rare: 15       # En az bu kadar nadir cevher.
+    rare-ratio: 0.08   # Nadir/toplam oranı bunu aşarsa.
+  invclick:
+    enabled: true
+    weight: 1.0
+    max-per-second: 40 # 1 saniyede en fazla envanter tıklaması.
+  dropspam:
+    enabled: true
+    weight: 1.0
+    max-per-second: 15 # 1 saniyede en fazla eşya atma.
+  totem:
+    enabled: true
+    weight: 2.0
+    window-ms: 2000    # Totem hareketi penceresi (ms).
+    max-moves: 4       # Pencerede en fazla totem hareketi (eşya değiştirme / offhand).
+  scaffold:
+    enabled: true
+    weight: 1.0
+    min-pitch: 70.0    # Bakış bu açının üstündeyse (aşağı bakış) kontrol edilir.
+    streak: 14         # Ardışık aşağı blok yerleştirme eşiği. Köprü kurma ile karışabilir.
+  bowaim:
+    enabled: true
+    weight: 2.0
+    min-range: 15.0    # Bu menzilin (blok) üstündeki atışlar sayılır.
+    sample: 20         # Son kaç uzun menzil atışına bakılır.
+    min-samples: 12    # Değerlendirme için gereken en az atış.
+    max-ratio: 0.9     # İsabet oranı bunun üstündeyse ihlal.
+  noswing:
+    enabled: true
+    weight: 1.0
+    grace-ms: 600      # Kol sallamadan sonra bu süre içinde gelen kırma/vuruş normal sayılır.
+    min-count: 4       # 10 saniyede bu kadar kol sallamasız eylem olursa ihlal.
 
-			# Lag ve paket spam kontrolleri (doğrudan ban; yalnızca tekrarlanan tespitte).
-			lag:
-			  enabled: true
-			  scan-interval-ticks: 100   # 5 saniyede bir tarama.
-			  confirm-scans: 3           # Üst üste bu kadar tarama aynı sonucu verirse ban.
-			  chunk-entities: 350        # 3x3 chunk alanındaki entity eşiği.
-			  player-chunk-entities: 200 # Oyuncunun kendi chunk'ındaki entity eşiği.
-			  mspt: 50.0                 # Sunucu MSPT eşiği (ms).
-			  packet-spam-per-second: 40 # Saniyede etkileşim paketi eşiği.
-			  packet-spam-seconds: 3     # Bu kadar ardışık saniye aşılırsa ban.
-			  sign-spam-per-second: 5    # Saniyede tabela değişikliği eşiği.
-			  sign-spam-seconds: 3       # Bu kadar ardışık saniye aşılırsa ban.
+# Lag ve paket spam kontrolleri (doğrudan ban; yalnızca tekrarlanan tespitte).
+lag:
+  enabled: true
+  scan-interval-ticks: 100   # 5 saniyede bir tarama.
+  confirm-scans: 3           # Üst üste bu kadar tarama aynı sonucu verirse ban.
+  chunk-entities: 350        # 3x3 chunk alanındaki entity eşiği.
+  player-chunk-entities: 200 # Oyuncunun kendi chunk'ındaki entity eşiği.
+  mspt: 50.0                 # Sunucu MSPT eşiği (ms).
+  packet-spam-per-second: 40 # Saniyede etkileşim paketi eşiği.
+  packet-spam-seconds: 3     # Bu kadar ardışık saniye aşılırsa ban.
+  sign-spam-per-second: 5    # Saniyede tabela değişikliği eşiği.
+  sign-spam-seconds: 3       # Bu kadar ardışık saniye aşılırsa ban.
 
 # Discord webhook: uyarıları ve cezaları bir Discord kanalına gönderir.
 webhook:
@@ -280,7 +280,15 @@ panel:
   enabled: false
   port: 8765
   token: ""
-			""";
+
+# İstemci markası kontrolü: girişte oyuncunun bildirdiği istemci markası loglanır.
+# blocklist doluysa, marka bu metinlerden birini içeriyorsa oyuncu atılır (büyük/küçük harf fark etmez).
+# Marka bilgisi istemci tarafından bildirilir; kolayca değiştirilebilir, tek başına yeterli bir önlem değildir.
+client-brand:
+  enabled: false
+  log-all: true
+  blocklist: []
+""";
 
 	// ------------------------------------------------------------------ durum (yalnızca ana thread)
 
@@ -1788,6 +1796,29 @@ panel:
 			getLogger().info("Panel açık: port " + port + " (/api/alerts, Authorization: Bearer <token>)");
 		} catch (IOException ex) {
 			getLogger().warning("Panel başlatılamadı: " + ex.getMessage());
+		}
+	}
+
+	// ------------------------------------------------------------------ istemci markası
+
+	@EventHandler(priority = EventPriority.MONITOR)
+	public void onJoinBrand(PlayerJoinEvent e) {
+		Player p = e.getPlayer();
+		String brand = p.getClientBrandName();
+		if (brand == null || brand.isBlank()) brand = "bilinmiyor";
+		if (bool("client-brand.log-all", true)) {
+			log("MARKA", p.getName(), "", brand, p.getLocation());
+		}
+		if (!bool("client-brand.enabled", false) || exempt(p)) return;
+		String low = brand.toLowerCase(java.util.Locale.ROOT);
+		for (String bad : getConfig().getStringList("client-brand.blocklist")) {
+			if (bad == null || bad.isBlank()) continue;
+			if (low.contains(bad.toLowerCase(java.util.Locale.ROOT))) {
+				log("MARKA-YASAK", p.getName(), "brand", brand, p.getLocation());
+				sendAlert("§c[SmpGuard] §f" + p.getName() + " §cyasaklı istemci markası: §f" + brand);
+				p.kick(Component.text("SmpGuard: Bu istemci sunucuda kullanılamaz."));
+				return;
+			}
 		}
 	}
 }
