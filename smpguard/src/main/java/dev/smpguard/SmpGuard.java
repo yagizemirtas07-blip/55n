@@ -2,6 +2,20 @@ package dev.smpguard;
 
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.entity.AbstractArrow;
+import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.inventory.PlayerInventory;
+import com.sun.net.httpserver.HttpServer;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -215,6 +229,23 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			    enabled: true
 			    weight: 1.0
 			    max-per-second: 15 # 1 saniyede en fazla eşya atma.
+			  totem:
+			    enabled: true
+			    weight: 2.0
+			    window-ms: 2000    # Totem hareketi penceresi (ms).
+			    max-moves: 4       # Pencerede en fazla totem hareketi (eşya değiştirme / offhand).
+			  scaffold:
+			    enabled: true
+			    weight: 1.0
+			    min-pitch: 70.0    # Bakış bu açının üstündeyse (aşağı bakış) kontrol edilir.
+			    streak: 14         # Ardışık aşağı blok yerleştirme eşiği. Köprü kurma ile karışabilir.
+			  bowaim:
+			    enabled: true
+			    weight: 2.0
+			    min-range: 15.0    # Bu menzilin (blok) üstündeki atışlar sayılır.
+			    sample: 20         # Son kaç uzun menzil atışına bakılır.
+			    min-samples: 12    # Değerlendirme için gereken en az atış.
+			    max-ratio: 0.9     # İsabet oranı bunun üstündeyse ihlal.
 
 			# Lag ve paket spam kontrolleri (doğrudan ban; yalnızca tekrarlanan tespitte).
 			lag:
@@ -228,6 +259,19 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			  packet-spam-seconds: 3     # Bu kadar ardışık saniye aşılırsa ban.
 			  sign-spam-per-second: 5    # Saniyede tabela değişikliği eşiği.
 			  sign-spam-seconds: 3       # Bu kadar ardışık saniye aşılırsa ban.
+
+# Discord webhook: uyarıları ve cezaları bir Discord kanalına gönderir.
+webhook:
+  enabled: false
+  url: ""             # Discord kanal webhook adresi.
+
+# Web panel: son uyarıları JSON olarak verir. Yalnızca token (en az 16 karakter) ile açılır.
+# Düz HTTP'dir: dışarıya açmadan önce güvenlik duvarı veya ters vekil (reverse proxy) kullanın.
+# Kullanım: GET http://sunucu:port/api/alerts  ve başlık  Authorization: Bearer <token>
+panel:
+  enabled: false
+  port: 8765
+  token: ""
 			""";
 
 	// ------------------------------------------------------------------ durum (yalnızca ana thread)
@@ -236,6 +280,10 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 	private final Map<UUID, SasEntry> sas = new HashMap<>();
 	private final Map<UUID, Integer> sasHistory = new HashMap<>();
 	private final Set<UUID> alertsOff = new HashSet<>();
+	private final ConcurrentLinkedDeque<String> recentAlerts = new ConcurrentLinkedDeque<>();
+	private HttpClient http;
+	private HttpServer panelServer;
+	private boolean webhookWarned;
 	private Location sasCenter;
 	private int scanCounter;
 	private int lastScanTick;
@@ -267,12 +315,14 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 		}
 		Bukkit.getScheduler().runTaskTimer(this, this::everyTick, 1L, 1L);
 		Bukkit.getScheduler().runTaskTimer(this, this::everySecond, 20L, 20L);
+		startPanel();
 		getLogger().info("SmpGuard etkin. Eşikler ve kontroller config.yml dosyasında.");
 	}
 
 	@Override
 	public void onDisable() {
 		saveSas();
+		if (panelServer != null) panelServer.stop(0);
 		if (logExec != null) {
 			logExec.shutdown();
 			try {
@@ -448,7 +498,11 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 				staff.sendMessage(msg);
 			}
 		}
-		getLogger().info(msg.replaceAll("§.", ""));
+		String plain = msg.replaceAll("§.", "");
+		recentAlerts.addLast("[" + hms.format(new Date()) + "] " + plain);
+		while (recentAlerts.size() > 200) recentAlerts.pollFirst();
+		sendWebhook(plain);
+		getLogger().info(plain);
 	}
 
 	private void enterSas(Player p, String reason) {
@@ -838,6 +892,7 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 
 		// Hız: sızıntılı kova.
 		double dist = horizDist(from, to);
+		d.walking = dist > 0.1;
 		long tickDelta = Math.max(1, tick - d.lastMoveTick);
 		d.lastMoveTick = tick;
 		double leak = SPEED_PER_TICK * tickDelta;
@@ -1118,6 +1173,7 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 		Block against = e.getBlockAgainst();
 		checkBlockReach(p, e.getBlock().getLocation().add(0.5, 0.5, 0.5));
 		checkFreecam(p, against);
+		checkScaffold(p, e.getBlock(), d);
 	}
 
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -1469,6 +1525,12 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 		final Deque<Long> drops = new ArrayDeque<>();
 		// çıkış sonrası verinin korunması (0 = oyuncu çevrimiçi)
 		long quitMs;
+		// totem, scaffold, yay
+		final Deque<Long> totemMoves = new ArrayDeque<>();
+		boolean walking;
+		int scaffoldStreak;
+		int lastScaffoldTick = -100;
+		final Deque<Boolean> bowOutcomes = new ArrayDeque<>();
 	}
 
 	private record Hit(long t, UUID id) {}
@@ -1482,6 +1544,152 @@ public final class SmpGuard extends JavaPlugin implements Listener, CommandExecu
 			this.name = name;
 			this.origin = origin;
 			this.since = since;
+		}
+	}
+
+	// ------------------------------------------------------------------ totem, scaffold, yay
+
+	private static boolean isTotem(ItemStack it) {
+		return it != null && it.getType() == Material.TOTEM_OF_UNDYING;
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onSwapHand(PlayerSwapHandItemsEvent e) {
+		Player p = e.getPlayer();
+		if (exempt(p)) return;
+		if (isTotem(e.getMainHandItem()) || isTotem(e.getOffHandItem())) countTotemMove(p);
+	}
+
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onInventoryTotem(InventoryClickEvent e) {
+		if (!(e.getWhoClicked() instanceof Player p) || exempt(p)) return;
+		if (e.getSlot() != 40 || !(e.getClickedInventory() instanceof PlayerInventory)) return;
+		if (isTotem(e.getCursor()) || isTotem(e.getCurrentItem())) countTotemMove(p);
+	}
+
+	/** Auto-totem: kısa sürede tekrar tekrar totem eşya değiştirme. */
+	private void countTotemMove(Player p) {
+		if (!checkOn("totem")) return;
+		PData d = pd(p);
+		long now = System.currentTimeMillis();
+		long win = integer("checks.totem.window-ms", 2000);
+		d.totemMoves.addLast(now);
+		while (!d.totemMoves.isEmpty() && now - d.totemMoves.peekFirst() > win) d.totemMoves.removeFirst();
+		if (d.totemMoves.size() >= integer("checks.totem.max-moves", 4)) {
+			violate(p, "totem", weight("totem", 2.0), d.totemMoves.size() + " totem hareketi/" + win + " ms", false);
+			d.totemMoves.clear();
+		}
+	}
+
+	/** Scaffold: yürürken, aşağı bakarak, ardışık olarak ayağının altına blok yerleştirme. */
+	private void checkScaffold(Player p, Block placed, PData d) {
+		if (!checkOn("scaffold") || placed == null) return;
+		Location pl = p.getLocation();
+		int tick = Bukkit.getCurrentTick();
+		boolean below = placed.getY() < pl.getBlockY();
+		boolean looking = pl.getPitch() > dbl("checks.scaffold.min-pitch", 70.0);
+		boolean suspicious = below && looking && d.walking && tick - d.lastScaffoldTick <= 4;
+		d.scaffoldStreak = suspicious ? d.scaffoldStreak + 1 : 0;
+		d.lastScaffoldTick = tick;
+		if (d.scaffoldStreak >= integer("checks.scaffold.streak", 14)) {
+			violate(p, "scaffold", weight("scaffold", 1.0), d.scaffoldStreak + " ardışık aşağı blok", false);
+			d.scaffoldStreak = 0;
+		}
+	}
+
+	/** Yay aimbot: uzun menzilde (min-range üstü) isabet oranı aşırı yüksekse. */
+	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+	public void onProjectileHit(ProjectileHitEvent e) {
+		if (!(e.getEntity() instanceof AbstractArrow)) return;
+		if (!(e.getEntity().getShooter() instanceof Player shooter)) return;
+		if (exempt(shooter) || !checkOn("bowaim")) return;
+		double range = e.getEntity().getLocation().distance(shooter.getLocation());
+		if (range < dbl("checks.bowaim.min-range", 15.0)) return;
+		PData d = pd(shooter);
+		d.bowOutcomes.addLast(e.getHitEntity() instanceof LivingEntity);
+		int sample = integer("checks.bowaim.sample", 20);
+		while (d.bowOutcomes.size() > sample) d.bowOutcomes.removeFirst();
+		if (d.bowOutcomes.size() >= integer("checks.bowaim.min-samples", 12)) {
+			long hits = d.bowOutcomes.stream().filter(Boolean::booleanValue).count();
+			double ratio = hits / (double) d.bowOutcomes.size();
+			if (ratio >= dbl("checks.bowaim.max-ratio", 0.9)) {
+				violate(shooter, "bowaim", weight("bowaim", 2.0),
+						"uzun menzil isabet oranı %" + (int) (ratio * 100) + " (" + d.bowOutcomes.size() + " atış)", false);
+				d.bowOutcomes.clear();
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ Discord webhook
+
+	private static String json(String s) {
+		return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\"";
+	}
+
+	private void sendWebhook(String text) {
+		if (!bool("webhook.enabled", false)) return;
+		String url = str("webhook.url", "");
+		if (url.isBlank()) return;
+		try {
+			if (http == null) http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+			String body = "{\"content\":" + json("[SmpGuard] " + text) + "}";
+			HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8))
+					.header("Content-Type", "application/json")
+					.POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build();
+			http.sendAsync(req, HttpResponse.BodyHandlers.discarding()).exceptionally(err -> {
+				warnWebhook(err.getMessage());
+				return null;
+			});
+		} catch (IllegalArgumentException bad) {
+			warnWebhook(bad.getMessage());
+		}
+	}
+
+	private void warnWebhook(String why) {
+		if (webhookWarned) return;
+		webhookWarned = true;
+		getLogger().warning("Discord webhook gönderilemedi: " + why);
+	}
+
+	// ------------------------------------------------------------------ web panel
+
+	private void startPanel() {
+		if (!bool("panel.enabled", false)) return;
+		String token = str("panel.token", "");
+		if (token.length() < 16) {
+			getLogger().warning("Panel başlatılmadı: panel.token en az 16 karakter olmalı.");
+			return;
+		}
+		int port = integer("panel.port", 8765);
+		byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+		try {
+			panelServer = HttpServer.create(new InetSocketAddress(port), 0);
+			panelServer.createContext("/api/alerts", exch -> {
+				String auth = exch.getRequestHeaders().getFirst("Authorization");
+				if (auth == null || !MessageDigest.isEqual(auth.getBytes(StandardCharsets.UTF_8), expected)) {
+					exch.sendResponseHeaders(401, -1);
+					exch.close();
+					return;
+				}
+				StringBuilder sb = new StringBuilder("[");
+				boolean first = true;
+				for (String line : recentAlerts) {
+					if (!first) sb.append(',');
+					sb.append(json(line));
+					first = false;
+				}
+				sb.append(']');
+				byte[] out = sb.toString().getBytes(StandardCharsets.UTF_8);
+				exch.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
+				exch.sendResponseHeaders(200, out.length);
+				try (OutputStream os = exch.getResponseBody()) {
+					os.write(out);
+				}
+			});
+			panelServer.start();
+			getLogger().info("Panel açık: port " + port + " (/api/alerts, Authorization: Bearer <token>)");
+		} catch (IOException ex) {
+			getLogger().warning("Panel başlatılamadı: " + ex.getMessage());
 		}
 	}
 }

@@ -55,3 +55,11 @@ mvn clean package
 - **Eşya atma hızı (`dropspam`):** saniyede 15'ten fazla eşya atma.
 - **Çıkış koruması:** oyuncu çıkınca puanı `quit-memory-minutes` (10) dakika bellekte kalır; çıkıp girerek puan sıfırlanamaz. Bu süre sonunda veri bellekten silinir.
 - Bu eşikler oyunda denenmedi; ilk haftada `violations.log` üzerinden ayarlanmalıdır.
+
+## Sürüm 1.2.0 değişiklikleri
+- **Auto-totem (`totem`):** `window-ms` (2000) içinde `max-moves` (4) totem eşya değiştirme (F tuşu veya envanterde offhand'e taşıma). Yalnızca Bukkit'in gördüğü olaylar ölçülür; paket düzeyindeki otomasyon tam yakalanamaz.
+- **Scaffold (`scaffold`):** Bakış `min-pitch` (70°) üzerindeyken, yürürken ardışık `streak` (14) aşağı blok. Köprü kurma (bridging) ile karışabilir; ağırlığı düşük (1.0) tutuldu.
+- **Yay aimbot (`bowaim`):** 15 bloktan uzak atışların son 20 tanesinde isabet oranı %90'ı geçerse ihlal. İyi okçular da bu eşiğe yaklaşabilir.
+- **Discord webhook:** `webhook.enabled: true` ve `webhook.url` ile uyarılar ve cezalar kanala düşer.
+- **Web panel:** `panel.enabled: true`, `panel.token` (en az 16 karakter) ile `GET /api/alerts` son uyarıları JSON verir. Düz HTTP'dir; dışarıya açmadan önce güvenlik duvarı veya ters vekil kullanın.
+- Bu özellikler oyunda ve sunucuda denenmedi.

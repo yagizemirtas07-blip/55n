@@ -1,5 +1,5 @@
 name: SmpGuard
-version: 1.1.0
+version: 1.2.0
 main: dev.smpguard.SmpGuard
 api-version: '1.21'
 description: Sunucu tarafı hile tespit eklentisi (Paper).
