@@ -80,3 +80,7 @@ mvn clean package
 ## Sürüm 1.5.0 değişiklikleri
 - **Log döndürme:** `violations.log` `log-max-mb` (20 MB) değerine ulaşınca `violations.log.1` olur, eskiler kaydırılır ve `log-keep` (5) dosyadan fazlası silinir.
 - Bu değişiklik oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.5.1 değişiklikleri
+- **Config tamamlama açılışta da çalışır:** Eski `config.yml` dosyası olan sunucularda, eksik yeni bölümler (`client-brand`, `log-max-mb` vb.) açılışta dosyaya eklenir. Mevcut değerlerin korunur. Not: dosya yeniden yazıldığı için kendi yazdığın yorum satırları silinebilir.
+- Bu değişiklik oyunda ve sunucuda denenmedi.

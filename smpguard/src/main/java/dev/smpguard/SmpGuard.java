@@ -318,7 +318,7 @@ client-brand:
 	@Override
 	public void onEnable() {
 		ensureConfig();
-		reloadConfig();
+		reloadAll();
 		logFile = new File(getDataFolder(), "violations.log");
 		sasFile = new File(getDataFolder(), "sas.yml");
 		logExec = Executors.newSingleThreadExecutor(r -> {
