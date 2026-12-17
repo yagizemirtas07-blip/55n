@@ -314,7 +314,8 @@ client-brand:
 	private HttpClient http;
 	private HttpServer panelServer;
 	private boolean webhookWarned;
-	private long lastWebhookMs;
+	private final java.util.concurrent.ConcurrentLinkedDeque<String> webhookQueue = new java.util.concurrent.ConcurrentLinkedDeque<>();
+	private volatile String statusJson = "{}";
 	private Location sasCenter;
 	private int scanCounter;
 	private int lastScanTick;
@@ -348,6 +349,7 @@ client-brand:
 		Bukkit.getScheduler().runTaskTimer(this, this::everyTick, 1L, 1L);
 		Bukkit.getScheduler().runTaskTimer(this, this::everySecond, 20L, 20L);
 		startPanel();
+		startWebhook();
 		getLogger().info("SmpGuard etkin. Eşikler ve kontroller config.yml dosyasında.");
 	}
 
@@ -355,6 +357,7 @@ client-brand:
 	public void onDisable() {
 		saveSas();
 		if (panelServer != null) panelServer.stop(0);
+		Bukkit.getScheduler().cancelTasks(this);
 		if (logExec != null) {
 			logExec.shutdown();
 			try {
@@ -720,6 +723,7 @@ client-brand:
 
 	private void everySecond() {
 		tpsCache = currentTps();
+		statusJson = buildStatus();
 		// Puan azalması.
 		double dec = dbl("decay-per-second", 1.0);
 		long now = System.currentTimeMillis();
@@ -1749,26 +1753,46 @@ client-brand:
 		return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\"";
 	}
 
+	/** Mesajı sıraya koyar; gönderim startWebhook() ile periyodik ve toplu yapılır. */
 	private void sendWebhook(String text) {
-		if (!bool("webhook.enabled", false)) return;
+		if (!bool("webhook.enabled", false) || str("webhook.url", "").isBlank()) return;
+		if (webhookQueue.size() >= 500) webhookQueue.pollFirst();
+		webhookQueue.addLast(text);
+	}
+
+	private void startWebhook() {
+		long ticks = Math.max(20L, integer("webhook.min-interval-ms", 1200) / 50L);
+		Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::flushWebhook, ticks, ticks);
+	}
+
+	/** Sıradaki satırları tek embed'de (en çok 10 satır, ~3800 karakter) gönderir. Asenkron thread'de çalışır. */
+	private void flushWebhook() {
+		if (webhookQueue.isEmpty() || !bool("webhook.enabled", false)) return;
 		String url = str("webhook.url", "");
 		if (url.isBlank()) return;
-		long now = System.currentTimeMillis();
-		if (now - lastWebhookMs < integer("webhook.min-interval-ms", 1200)) return;
-		lastWebhookMs = now;
-		String low = text.toLowerCase(java.util.Locale.ROOT);
-		int color = low.contains("ban") || low.contains("yasaklı") ? 0xE74C3C
-				: low.contains("karantina") || low.contains("sas") ? 0xE67E22
-				: 0xF1C40F;
+		StringBuilder desc = new StringBuilder();
+		int color = 0xF1C40F;
+		int count = 0;
+		while (count < 10 && !webhookQueue.isEmpty()) {
+			String line = webhookQueue.peekFirst();
+			if (desc.length() + line.length() > 3800) break;
+			webhookQueue.pollFirst();
+			count++;
+			String low = line.toLowerCase(java.util.Locale.ROOT);
+			if (low.contains("ban") || low.contains("yasaklı")) color = 0xE74C3C;
+			else if (color != 0xE74C3C && (low.contains("karantina") || low.contains("sas"))) color = 0xE67E22;
+			desc.append("• ").append(line).append('\n');
+		}
+		if (count == 0) return;
 		try {
 			if (http == null) http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-			String embed = "{\"embeds\":[{\"title\":\"SmpGuard\",\"description\":" + json(text)
+			String payload = "{\"embeds\":[{\"title\":\"SmpGuard\",\"description\":" + json(desc.toString().trim())
 					+ ",\"color\":" + color
 					+ ",\"timestamp\":" + json(java.time.Instant.now().toString())
 					+ ",\"footer\":{\"text\":\"SmpGuard " + getDescription().getVersion() + "\"}}]}";
 			HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(8))
 					.header("Content-Type", "application/json")
-					.POST(HttpRequest.BodyPublishers.ofString(embed, StandardCharsets.UTF_8)).build();
+					.POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8)).build();
 			http.sendAsync(req, HttpResponse.BodyHandlers.discarding()).exceptionally(err -> {
 				warnWebhook(err.getMessage());
 				return null;
@@ -1776,6 +1800,16 @@ client-brand:
 		} catch (IllegalArgumentException bad) {
 			warnWebhook(bad.getMessage());
 		}
+	}
+
+	private String buildStatus() {
+		java.util.Locale r = java.util.Locale.ROOT;
+		return "{\"tps\":" + String.format(r, "%.2f", tpsCache)
+				+ ",\"mspt\":" + String.format(r, "%.2f", serverMspt())
+				+ ",\"online\":" + Bukkit.getOnlinePlayers().size()
+				+ ",\"quarantine\":" + sas.size()
+				+ ",\"tracked\":" + data.size()
+				+ ",\"webhook_queue\":" + webhookQueue.size() + "}";
 	}
 
 	private void warnWebhook(String why) {
@@ -1825,6 +1859,20 @@ client-brand:
 				}
 				sb.append(']');
 				byte[] out = sb.toString().getBytes(StandardCharsets.UTF_8);
+				exch.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
+				exch.sendResponseHeaders(200, out.length);
+				try (OutputStream os = exch.getResponseBody()) {
+					os.write(out);
+				}
+			});
+			panelServer.createContext("/api/status", exch -> {
+				String auth = exch.getRequestHeaders().getFirst("Authorization");
+				if (auth == null || !MessageDigest.isEqual(auth.getBytes(StandardCharsets.UTF_8), expected)) {
+					exch.sendResponseHeaders(401, -1);
+					exch.close();
+					return;
+				}
+				byte[] out = statusJson.getBytes(StandardCharsets.UTF_8);
 				exch.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
 				exch.sendResponseHeaders(200, out.length);
 				try (OutputStream os = exch.getResponseBody()) {

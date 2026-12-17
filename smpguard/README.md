@@ -94,3 +94,8 @@ mvn clean package
 - **Hız sınırı:** `webhook.min-interval-ms` (1200 ms) aralığından sık gelen mesajlar atlanır; bunlar yine `violations.log` ve panelde görünür.
 - **Panel filtreleri:** `GET /api/alerts?limit=100&check=killaura&player=ahmet` biçiminde sorgulanabilir. `limit` en fazla 500'dür.
 - Bu değişiklikler oyunda ve sunucuda denenmedi.
+
+## Sürüm 1.8.0 değişiklikleri
+- **Webhook kuyruğu:** Mesajlar artık düşürülmez. Sıraya alınır ve `webhook.min-interval-ms` (1200 ms) aralığında en çok 10 satırlık tek bir embed olarak gönderilir. Kuyruk en fazla 500 satır tutar; daha eskiler atılır.
+- **Durum uç noktası:** `GET /api/status` (aynı Bearer token ile) TPS, MSPT, çevrimiçi sayısı, karantina ve izlenen oyuncu sayısını ve webhook kuyruk uzunluğunu JSON olarak verir. Değerler her saniye güncellenir.
+- Bu değişiklikler oyunda ve sunucuda denenmedi.
