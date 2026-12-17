@@ -27,4 +27,35 @@ SMPGUARD - KURULUM (TÜRKÇE)
    - smpguard.alerts: uyarıları görme.
    - smpguard.bypass: kontrollerden muafiyet. Güvenilen yetkililere ver.
 
+7) DISCORD WEBHOOK (isteğe bağlı)
+   - config.yml içinde:
+       webhook:
+         enabled: true
+         url: "Discord kanal webhook adresi"
+         min-interval-ms: 1200
+   - Uyarılar ve cezalar renkli embed olarak gelir: ban kırmızı, karantina turuncu, diğerleri sarı.
+   - Mesajlar sıraya alınır, her saniye en çok 10 satır olarak gönderilir. Kuyruk 500 satırı geçerse en eskiler atılır.
+   - Webhook adresini kimseyle paylaşma; adresi bilen herkes kanala mesaj atabilir.
+
+8) WEB PANEL (isteğe bağlı, dikkatli kullan)
+   - config.yml içinde:
+       panel:
+         enabled: true
+         port: 8765
+         token: "en az 16 karakterlik gizli bir metin"
+   - Token 16 karakterden kısaysa panel açılmaz; konsolda uyarı görürsün.
+   - Uç noktalar (Authorization: Bearer <token> başlığı ile):
+       GET /api/alerts?limit=100&check=killaura&player=ahmet  -> son uyarılar (JSON)
+       GET /api/status                                        -> TPS, MSPT, çevrimiçi, karantina sayısı (JSON)
+   - Panel düz HTTP çalışır. Dışarıya açmadan önce güvenlik duvarında yalnızca kendi IP'nden izin ver ya da bir ters vekil (reverse proxy) ile HTTPS arkasına koy.
+
+9) TEKNE VE DİĞER YENİ KONTROLLER
+   - boatfly: tekne suda değilken hızlıca yükselirse ya da tek hareket olayında çok yol alırsa şüpheli sayılır. Buz ve blok üzeri hızlı tekneler yanlış alarm verebilir.
+   - noswing ve nuker (bakmadan kırma): kol sallamasız kırma ya da çok yan açıdan kırma. Paket gecikmesi yanlış alarm verebilir; ağırlığı düşük tut.
+   - scaffold: aşağı bakarak yürürken ardışık blok yerleştirme. Köprü kuran oyuncular yanlış alarm verebilir.
+   - Bu kontroller oyunda ve sunucuda denenmedi; ilk hafta violations.log dosyasından değerlerini doğrula.
+
+10) LOG DÖNDÜRME
+   - violations.log log-max-mb (20 MB) değerine ulaşınca violations.log.1 olur; en fazla log-keep (5) eski dosya tutulur.
+
 Bu eklenti hiçbir kontrolün %100 doğru olmadığı varsayımıyla tasarlandı.
